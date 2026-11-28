@@ -66,6 +66,8 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
   - Stuck-phrase edge cases E1–E4 and E6 (decision 14).
   - Tone and vocal cues (`docs/ideas.md` 2c): raise it whenever the work touches
     the voice pipeline, the ladder's inputs or the directive.
+  - Transcriber candidates for the voice spike: Deepgram (in the spec) and
+    **Speechmatics** (owner asked to keep it in mind; not researched yet).
   - No CI yet.
 
 ## Checks (run from `engine/`)
