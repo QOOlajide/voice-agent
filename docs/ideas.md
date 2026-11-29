@@ -94,3 +94,21 @@ Directions to research, not decided:
 
 Claude: bring this up whenever the work touches the voice pipeline, the
 ladder's inputs or the directive.
+
+## 4. One session a day, and monetizing by sessions (idea to consider)
+Limit learners to **one session a day** at first. Reasons (owner): a good
+session makes people want to come back the next day, and one a day does not
+overwhelm them. Start as an experiment, not a fixed rule.
+
+Monetization idea: free sessions per day, with paid access to more.
+
+Caution from the owner's own experience: a system-design app the owner
+liked asked for payment to continue even on a pro subscription. It worked
+as a hook, but it also pushed the owner to look for a resource that does
+not make them wait for knowledge. A limit can drive return visits or drive
+people away; measure which.
+
+Already in the spec (security section): "Per-user limits on sessions per
+day" (there, to cap cost). To decide later: the number of free sessions,
+what a paid tier unlocks, and how to measure whether the limit helps
+retention (decision 5's headline metrics).
