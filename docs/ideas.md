@@ -112,3 +112,32 @@ Already in the spec (security section): "Per-user limits on sessions per
 day" (there, to cap cost). To decide later: the number of free sessions,
 what a paid tier unlocks, and how to measure whether the limit helps
 retention (decision 5's headline metrics).
+
+## 5. Recycling recent words across scenes (idea to consider)
+Learning many new words at once is overwhelming. The owner learns best from
+repeated exposure: meeting the same words again in different clips, in
+different contexts, until they stick. KalamAI should do the same, which also
+helps retention (familiar words make sessions feel easier).
+
+Already in the design: 3–5 new words per scene (product spec), the level
+check keeps Khālid at ≥ 95% known or rusty words, struggled words "return in
+later scenes", and a word bank per learner (known, rusty, new).
+
+What this adds: new words come back on purpose, even ones the learner got
+right, in a different scene, until truly known. Each scene's target words
+become a mix:
+
+    2–3 NEW words (from the seed)
+  + 2–3 RECENT words (met in earlier scenes, now in a new context)
+
+- The seed keeps its own new words; at scene start the engine adds recent
+  words from the word bank (the same moment decision 16 computes "the seed's
+  words minus what this learner knows").
+- The word bank counts encounters per word; a word becomes "known" only
+  after several encounters, not one success.
+- With on-demand scenes (decision 18), the generator can pick a scene where
+  the recent words fit naturally.
+
+First step: research how many encounters a word needs to stick (vocabulary
+research by Webb and Nation is often cited for figures around 10 or more;
+not yet verified), then set the mix and the "known" threshold.
