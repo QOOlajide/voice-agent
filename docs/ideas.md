@@ -178,6 +178,11 @@ docs.speechmatics.com/features/word-tagging ·
 speechmatics.com/company/articles-and-news/melia-code-switching-arabic-mandarin-tamil ·
 docs.pipecat.ai/api-reference/server/services/stt/speechmatics
 
+**Also a candidate: Soniox** (owner's earlier pick; ballparked, not researched).
+Its own docs describe a per-token `language` field
+(soniox.com/speech-to-text/features/language-detection), which is exactly
+what `english_parts` needs. Compare all three in the spike.
+
 ### Detection tests to write when the English detector exists
 
 | Learner says | Expected `english_parts` | Guards against |
