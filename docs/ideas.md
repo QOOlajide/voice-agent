@@ -141,3 +141,50 @@ become a mix:
 First step: research how many encounters a word needs to stick (vocabulary
 research by Webb and Nation is often cited for figures around 10 or more;
 not yet verified), then set the mix and the "known" threshold.
+
+## 6. Transcriber research: Speechmatics (for the voice spike)
+Found by search (2026-12-01); vendor claims unless marked; not yet tested.
+
+- **Arabic + English in one model:** a bilingual pack, `{"language": "ar_en"}`,
+  announced 2026-02-25; a March 2026 model "handles Arabic dialects and
+  English simultaneously" (code-switching). Vendor: sub-second latency,
+  same model for streaming and batch. A rival (Soniox) claims it struggles
+  with accents and code-switching (marketing; unverified).
+- **Fillers are kept and tagged:** disfluency tagging is on by default
+  (`"remove_disfluencies": false`), and the docs list **Arabic** among the
+  supported languages. Speechmatics itself says to test a language with
+  representative audio. Useful for decision 14: a filler-only turn can be
+  told apart, and fillers kept out of `english_parts`.
+- **Per-word language label: not documented.** The owner's pasted example
+  shows `"language": "en"` on a word, but no doc found confirms it for
+  `ar_en`. Speechmatics' own code-switching evaluation identifies the
+  language "from character sets", which suggests English comes out in
+  Latin letters in the bilingual pack; if so, script alone could fill
+  `english_parts` (Deepgram in Arabic mode wrote English in Arabic letters).
+- **Per-word timing and speaker labels:** confirmed (start and end time per
+  word): timing signals for hesitation (decision 11) and tone (2c).
+- **Pipecat support:** `SpeechmaticsSTTService` (`pipecat-ai[speechmatics]`),
+  placed after the transport input; turn detection can be external (Smart
+  Turn) or Speechmatics' own VAD. Regions EU1, EU2 (default), US1
+  (enterprise only).
+
+To test in the spike, with the owner's own recordings: does `ar_en` write
+English in Latin letters? Are "امم" / "يعني" tagged as disfluencies? Accuracy
+on non-native Arabic vs Deepgram `multi`.
+
+Sources: speechmatics.com/company/articles-and-news/arabic-english-bilingual-speech-to-text ·
+speechmatics.featurebase.app/changelog/20260225-realtime-saas ·
+docs.speechmatics.com/features/word-tagging ·
+speechmatics.com/company/articles-and-news/melia-code-switching-arabic-mandarin-tamil ·
+docs.pipecat.ai/api-reference/server/services/stt/speechmatics
+
+### Detection tests to write when the English detector exists
+
+| Learner says | Expected `english_parts` | Guards against |
+|---|---|---|
+| أريد الطبعة الثانية | `()` | false alarms on pure Arabic |
+| أريد the second edition | `("the second edition",)` | missing a mix |
+| the second one | `("the second one",)` | missing all-English |
+| ريبيت بليز (English in Arabic letters) | flagged as English | the case seen in Deepgram's Arabic mode |
+| um… الطبعة الثانية | `()` | an English filler counted as English |
+| كمبيوتر (a loanword) | `()` | a loanword counted as English |

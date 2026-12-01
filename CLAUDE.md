@@ -68,7 +68,8 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
   - Tone and vocal cues (`docs/ideas.md` 2c): raise it whenever the work touches
     the voice pipeline, the ladder's inputs or the directive.
   - Transcriber candidates for the voice spike: Deepgram (in the spec) and
-    **Speechmatics** (owner asked to keep it in mind; not researched yet).
+    **Speechmatics** (researched: bilingual `ar_en`, Arabic fillers tagged;
+    see `docs/ideas.md` 6).
   - No CI yet.
 
 ## Checks (run from `engine/`)
