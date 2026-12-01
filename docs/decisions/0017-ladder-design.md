@@ -153,6 +153,19 @@ Research (part 4):
     mode Deepgram wrote English in Arabic letters; whether `multi` reports a
     language per word is unverified).
 
+19. **The English detector waits for the transcriber (owner's choice A).**
+    Nothing turns the learner's words into `english_parts` yet. That
+    detector is built only after the voice spike picks a transcriber,
+    because each needs a different one: Speechmatics' `ar_en` may write
+    English in Latin letters, Soniox reports a language per token, and
+    Deepgram's Arabic mode wrote English in Arabic letters. Rejected for
+    now: a "Latin letters = English" detector (option B), which fails on
+    English written in Arabic letters and would likely be thrown away
+    (YAGNI). Until then, the event tests check only the rule
+    `english_parts` → `used_english` and the JSON round trip; the tests
+    with real Arabic input are written down for the detector in
+    `docs/ideas.md` 6.
+
 Open (outline next): the full list of events; the transitions; whether the
 rung order lives in `engine.config.json` (the spec's "ladder rules", and how
 OATutor and CTAT store hint sequences) or in code; the "لم أفهم" four times in

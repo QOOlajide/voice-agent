@@ -185,6 +185,9 @@ what `english_parts` needs. Compare all three in the spike.
 
 ### Detection tests to write when the English detector exists
 
+Deferred on purpose (decision 17, item 19): the detector is built after the
+voice spike chooses a transcriber.
+
 | Learner says | Expected `english_parts` | Guards against |
 |---|---|---|
 | أريد الطبعة الثانية | `()` | false alarms on pure Arabic |
