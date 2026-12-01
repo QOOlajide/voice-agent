@@ -44,3 +44,49 @@ class LadderState(BaseModel):
         if self.step is LadderStep.NOT_RESCUING and self.term is not None:
             raise ValueError("a term is only kept during a rescue")
         return self
+
+
+# --- Events: what happened on one learner turn (decision 17, items 17-18) ---
+
+
+class LearnerStuck(BaseModel):
+    """The learner is stuck: the matcher found a stuck phrase."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    entry_rung: LadderStep  # where the rescue starts (from the stuck phrase)
+    term: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _entry_rung_is_a_rung(self) -> Self:
+        if not LadderStep.CUE <= self.entry_rung <= LadderStep.STARTER:
+            raise ValueError("a rescue must start on rung 1-5")
+        return self
+
+
+class LearnerAnswered(BaseModel):
+    """The learner got their meaning across (decision 17, items 16 and 18)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    english_parts: tuple[str, ...] = ()  # the English bits; empty = all Arabic
+
+    @property
+    def used_english(self) -> bool:
+        """Worked out from english_parts, so the two can never disagree."""
+        return bool(self.english_parts)
+
+
+class LearnerStillStuck(BaseModel):
+    """An answer during a rescue that did not communicate (needs the judge)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class SaidNothing(BaseModel):
+    """The text says nothing once cleaned (decision 14)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+LadderEvent = LearnerStuck | LearnerAnswered | LearnerStillStuck | SaidNothing

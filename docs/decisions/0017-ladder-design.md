@@ -130,7 +130,8 @@ Research (part 4):
       (also "لم أفهم" again mid-ladder). Translated once from the matcher's
       `StuckMatch`, so the ladder does not depend on who noticed (later the
       judge or silence timing can raise it too).
-    - `LearnerAnswered(used_english, english_parts)`: the learner got their
+    - `LearnerAnswered(english_parts)`, with `used_english` derived from it:
+      the learner got their
       meaning across (item 16).
     - `LearnerStillStuck`: an answer during a rescue that did not
       communicate; only the judge can say this, so it is unused until then.
@@ -141,7 +142,11 @@ Research (part 4):
     event captures "things that can trigger a change to the state").
 18. **English answers are a field, not a new event.** All English ("the
     second one") or a mix ("أريد the second edition") is still
-    `LearnerAnswered`, with `used_english=True` and the English parts. The
+    `LearnerAnswered`, with the English parts in `english_parts`
+    (`used_english` is a property derived from it: one stored fact, so the two
+    can never disagree; `@computed_field` was rejected because it writes
+    `used_english` into the JSON, which `extra="forbid"` then refuses on
+    load, breaking replay). The
     turn moves on normally: Khālid models the Arabic once (for a mix, gives
     the Arabic for the English part, recast-style, noted for review). It
     counts as neither a success nor a failure for step-down. Rejected: a

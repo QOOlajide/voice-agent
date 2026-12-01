@@ -59,9 +59,8 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
 - Part 3 (matcher) is done for the skeleton: `match()`, exact `resolve_term()`,
   `said_nothing()` (`matcher.py`, decision 14). The owner reviews
   the code and tests next.
-- Part 4 (ladder): state committed; the events are drafted, not committed.
-  **Start with `docs/handoff.md`:** current state, open decisions, and the
-  events patch to apply after the owner's review.
+- Part 4 (ladder): state and events committed (135 test runs). Next:
+  `transition(state, event)`. See `docs/handoff.md` for open decisions.
 - Open:
   - The seed (decision 16): bookshop or the mosque scene.
   - Stuck-phrase edge cases E1–E4 and E6 (decision 14).

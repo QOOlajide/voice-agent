@@ -20,6 +20,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-11-18 | `686e777` | 108 | determinism test removed |
 | 2026-11-25 | `22d567d` | 118 | ladder state (part 4, slice 1): 10 runs |
 | 2026-11-27 | `4a12a5f` | 124 | ladder state: strict types, non-empty term: 6 runs |
+| 2026-12-01 | (this commit) | 135 | ladder events: 11 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -118,6 +119,29 @@ Each entry: what happened → how it was found → what changed → the lesson.
   the number 3) still loads back exactly, so pydantic's JSON leniency for
   enums holds. Lesson: probe a model with wrong inputs, not only right ones;
   "it accepted it" can be the bug.
+
+- **Two fields that could contradict, then one.** `LearnerAnswered` first
+  stored `used_english` and `english_parts`, with a guard refusing
+  contradictions (break-it checked: 2 rows failed without it). The owner
+  asked how a single field would look: `used_english` became a property
+  derived from `english_parts`, so a contradiction is impossible and the
+  guard and its 4 consistency rows went away.
+- **A computed field broke replay.** Making `used_english` a pydantic
+  `@computed_field` (so it would be saved in the event log) was checked
+  with a JSON round trip: saving wrote `used_english` into the JSON, and
+  loading it back failed with "Extra inputs are not permitted", because
+  `extra="forbid"` refuses the key. Kept a plain property; added a
+  round-trip test. Lesson: test the full save-and-load path, not only
+  creation.
+- **A test name that claimed too much.** "An answer in Arabic used no
+  English" only checked `LearnerAnswered()` with an empty list; the event
+  never sees the learner's words. The owner caught it; it became
+  `test_used_english_follows_english_parts`. Tests with real Arabic input
+  belong to the English detector, deferred until the transcriber is chosen
+  (decision 17, item 19).
+- **Frozen is checked first.** Setting a field that does not exist on a
+  frozen event (`SaidNothing().used_english = True`) raises "Instance is
+  frozen", so one test covers all three events.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`
