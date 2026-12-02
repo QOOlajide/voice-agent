@@ -180,10 +180,23 @@ Research (part 4):
     with real Arabic input are written down for the detector in
     `docs/ideas.md` 6.
 
-Open (outline next): the full list of events; the transitions; whether the
-rung order lives in `engine.config.json` (the spec's "ladder rules", and how
-OATutor and CTAT store hint sequences) or in code; the "لم أفهم" four times in
-a row gap (hint gaming).
+20. **The rung order lives in `engine.config.json` (owner's choice B).**
+    Engine spec, line 102: "`config/engine.config.json` — stuck phrases,
+    hesitation patterns, ladder rules. Versioned; every session records the
+    version." OATutor and CTAT also store hint sequences as data. Because
+    the config is versioned, a replayed session shows which order it used.
+    `transition` reads the order instead of adding 1 to the step. Trade-off:
+    a config field and its load-time checks now, where code (option A) would
+    have been enough until a different order is actually tested.
+    **The list holds all five rungs, each exactly once, in any order**
+    (owner's choice). The fallback is not in it: it always comes last,
+    because it gives the answer away. Why: stuck phrases start on a fixed
+    rung (e.g. "ما معنى…" on rung 3), so every rung must be in the list;
+    a repeated rung would make "next" ambiguous. Trade-off: the order can
+    change, but a rung cannot be skipped without a new rule.
+
+Open (outline next): the transitions; the "لم أفهم" four times in a row gap
+(hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
 only"; anything else unresolved "returns later"). If a learner is stuck on
 two separate words at once, should the state hold a list of terms instead?
@@ -197,6 +210,10 @@ two separate words at once, should the state hold a list of terms instead?
     new object per turn (negligible) → none expected.
   - **KISS / YAGNI** → one function, no library → we write the transition
     logic ourselves → many more states or features like diagrams.
+  - **Separation of concerns / config over code** (item 20) → the rung
+    order can change without a code change, and each session's config
+    version records it → a config field and load-time checks to write and
+    test → if the order never changes after real use, it was extra work.
   - **Testing** → table-driven tests (state, event → expected state) →
     the table must cover every state → none expected.
   - **Validation** → impossible values refused at creation → pydantic's small
