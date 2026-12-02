@@ -188,12 +188,18 @@ Research (part 4):
     `transition` reads the order instead of adding 1 to the step. Trade-off:
     a config field and its load-time checks now, where code (option A) would
     have been enough until a different order is actually tested.
-    **The list holds all five rungs, each exactly once, in any order**
-    (owner's choice). The fallback is not in it: it always comes last,
-    because it gives the answer away. Why: stuck phrases start on a fixed
-    rung (e.g. "ما معنى…" on rung 3), so every rung must be in the list;
-    a repeated rung would make "next" ambiguous. Trade-off: the order can
-    change, but a rung cannot be skipped without a new rule.
+    **Strict for now: only the spec's order is accepted** (owner's choice,
+    changed from "all five once each, in any order"). The config names the
+    rungs (`"cue"` … `"starter"`); the loader refuses any other list. The
+    fallback is not in it: it always comes last, because it gives the
+    answer away. Why strict: no other order has been tested, and research
+    on choosing hints adaptively is not settled (a Thompson Sampling bandit
+    was "only slightly more capable of selecting helpful support than
+    randomly selecting", Prihar et al.). What it still buys: `transition`
+    reads the order as data, so later something (Pipecat Flows, or a
+    component that learns what a learner responds to) can supply another
+    order without rewriting `transition` (`docs/ideas.md` 7). Trade-off: a
+    different order needs a code change to the check.
 
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).

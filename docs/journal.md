@@ -21,6 +21,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-11-25 | `22d567d` | 118 | ladder state (part 4, slice 1): 10 runs |
 | 2026-11-27 | `4a12a5f` | 124 | ladder state: strict types, non-empty term: 6 runs |
 | 2026-12-01 | `abb0c10` | 135 | ladder events: 11 runs |
+| 2026-12-02 | (this commit) | 142 | rung order in the config: 7 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -142,6 +143,22 @@ Each entry: what happened → how it was found → what changed → the lesson.
 - **Frozen is checked first.** Setting a field that does not exist on a
   frozen event (`SaidNothing().used_english = True`) raises "Instance is
   frozen", so one test covers all three events.
+
+- **Five refusals that passed for the wrong reason.** The rung-order
+  tests were run before the check existed. Five of six "must be refused"
+  rows already passed: pydantic refused the names (`"cue"`) because a
+  `LadderStep` expects a number, not because of our order rule; a correct
+  config would have been refused too. Fix: the test now requires our own
+  message ("rung_order must be the spec order"); then all six failed until
+  the check was written, and passed after. Lesson: `pytest.raises` with a
+  vague `match` can pass on the wrong error; match the message you mean.
+- **A test dropped before it was written.** "Rungs can be reordered" was
+  proposed for an "any order" rule; the owner chose a strict order first
+  (adapt later), so it became a sixth refusal row (a swapped order).
+- **An existing test needed the new field.** `test_duplicate_ids_are_refused`
+  builds a config by hand; once `ladder` became required, that config
+  failed for the missing field before reaching the duplicate check. Added
+  the `ladder` section to it.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

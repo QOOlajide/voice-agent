@@ -196,3 +196,24 @@ voice spike chooses a transcriber.
 | ريبيت بليز (English in Arabic letters) | flagged as English | the case seen in Deepgram's Arabic mode |
 | um… الطبعة الثانية | `()` | an English filler counted as English |
 | كمبيوتر (a loanword) | `()` | a loanword counted as English |
+
+## 7. Adapting the rung order to each learner (idea, later)
+
+The owner's idea (2026-12-02): start with the spec's fixed rung order, then
+let the order adapt to what each learner usually responds to, for example
+through Pipecat Flows choosing the next step, or a component that learns
+from past rescues. Decision 17, item 20 keeps the order as config data that
+`transition` reads, so this needs no rewrite of `transition`.
+
+Research so far:
+- Prihar et al. compared a Thompson Sampling bandit with random choice of
+  help: it was "only slightly more capable of selecting helpful support than
+  randomly selecting" (see arXiv 1310.3174 and related work).
+- Schmucker et al. 2025 (arXiv 2508.00270): over 43,000 help actions, the
+  best policy depends on the outcome measured (next answer right vs. the
+  whole session).
+- No consensus that one hint type is best for everyone.
+
+Needs before trying it: logged rescues (which rung ended each rescue), enough
+learners, and a clear outcome to optimise.
+

@@ -72,5 +72,14 @@
         "اي دونت اندرستاند"
       ]
     }
-  ]
+  ],
+  "ladder": {
+    "rung_order": [
+      "cue",
+      "repeat",
+      "explain",
+      "english_word",
+      "starter"
+    ]
+  }
 }
