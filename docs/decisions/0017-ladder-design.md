@@ -138,6 +138,15 @@ Research (part 4):
     - `SaidNothing`: `said_nothing()` is True; changes no state for now
       (decision 14).
     The same events apply in every state; the state decides what they mean.
+    **`LearnerStillStuck` and `SaidNothing` have no fields (owner's choice).**
+    The state already holds the rung and the term, and the event's type is
+    the whole message. Who noticed (the judge, silence timing, fillers, tone)
+    is not stored: the ladder reacts the same either way (YAGNI). A field such
+    as `reason` is added only when `transition` must react differently to
+    different kinds of "still stuck" (for example, repeating a rung more
+    slowly after a long silence). It gets a default (`None`) so older events
+    in the log still load. The words themselves are read by the matcher and
+    the judge, never by the ladder.
     They live in `ladder.py`, next to their only user (Fowler: a domain
     event captures "things that can trigger a change to the state").
 18. **English answers are a field, not a new event.** All English ("the
