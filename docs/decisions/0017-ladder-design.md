@@ -130,7 +130,8 @@ Research (part 4):
       (also "لم أفهم" again mid-ladder). Translated once from the matcher's
       `StuckMatch`, so the ladder does not depend on who noticed (later the
       judge or silence timing can raise it too).
-    - `LearnerAnswered(used_english, english_parts)`: the learner got their
+    - `LearnerAnswered(english_parts)`, with `used_english` derived from it:
+      the learner got their
       meaning across (item 16).
     - `LearnerStillStuck`: an answer during a rescue that did not
       communicate; only the judge can say this, so it is unused until then.
@@ -141,7 +142,11 @@ Research (part 4):
     event captures "things that can trigger a change to the state").
 18. **English answers are a field, not a new event.** All English ("the
     second one") or a mix ("أريد the second edition") is still
-    `LearnerAnswered`, with `used_english=True` and the English parts. The
+    `LearnerAnswered`, with the English parts in `english_parts`
+    (`used_english` is a property derived from it: one stored fact, so the two
+    can never disagree; `@computed_field` was rejected because it writes
+    `used_english` into the JSON, which `extra="forbid"` then refuses on
+    load, breaking replay). The
     turn moves on normally: Khālid models the Arabic once (for a mix, gives
     the Arabic for the English part, recast-style, noted for review). It
     counts as neither a success nor a failure for step-down. Rejected: a
@@ -152,6 +157,19 @@ Research (part 4):
     To verify at the voice step: how `used_english` is detected (in Arabic
     mode Deepgram wrote English in Arabic letters; whether `multi` reports a
     language per word is unverified).
+
+19. **The English detector waits for the transcriber (owner's choice A).**
+    Nothing turns the learner's words into `english_parts` yet. That
+    detector is built only after the voice spike picks a transcriber,
+    because each needs a different one: Speechmatics' `ar_en` may write
+    English in Latin letters, Soniox reports a language per token, and
+    Deepgram's Arabic mode wrote English in Arabic letters. Rejected for
+    now: a "Latin letters = English" detector (option B), which fails on
+    English written in Arabic letters and would likely be thrown away
+    (YAGNI). Until then, the event tests check only the rule
+    `english_parts` → `used_english` and the JSON round trip; the tests
+    with real Arabic input are written down for the detector in
+    `docs/ideas.md` 6.
 
 Open (outline next): the full list of events; the transitions; whether the
 rung order lives in `engine.config.json` (the spec's "ladder rules", and how

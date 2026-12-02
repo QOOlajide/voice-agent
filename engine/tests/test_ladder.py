@@ -1,9 +1,16 @@
 """Tests for the ladder state (decision 17)."""
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from talk_engine.ladder import LadderState, LadderStep
+from talk_engine.ladder import (
+    LadderState,
+    LadderStep,
+    LearnerAnswered,
+    LearnerStillStuck,
+    LearnerStuck,
+    SaidNothing,
+)
 
 
 def test_a_new_state_starts_calm() -> None:
@@ -91,3 +98,51 @@ def test_a_saved_state_loads_back_from_json() -> None:  # replay from the event 
         failures_at_max=0,
     )
     assert LadderState.model_validate_json(state.model_dump_json()) == state
+
+
+# --- events ------------------------------------------------------------------
+
+
+def test_a_stuck_event_carries_its_rung_and_term() -> None:
+    event = LearnerStuck(entry_rung=LadderStep.EXPLAIN, term="طبعة")
+    assert (event.entry_rung, event.term) == (LadderStep.EXPLAIN, "طبعة")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [LadderStep.NOT_RESCUING, LadderStep.FALLBACK, LadderStep.CONCEPT_CHECK],
+)
+def test_a_rescue_cannot_start_outside_rungs_1_to_5(step: LadderStep) -> None:
+    with pytest.raises(ValidationError, match="rung 1-5"):
+        LearnerStuck(entry_rung=step)
+
+
+def test_a_stuck_event_refuses_an_empty_term() -> None:
+    with pytest.raises(ValidationError, match="term"):
+        LearnerStuck(entry_rung=LadderStep.EXPLAIN, term="")
+
+
+@pytest.mark.parametrize(
+    ("english_parts", "used_english"),
+    [
+        ((), False),  # no English parts -> no English used
+        (("the second one",), True),  # any English part -> English used
+    ],
+)
+def test_used_english_follows_english_parts(
+    english_parts: tuple[str, ...], used_english: bool
+) -> None:
+    assert LearnerAnswered(english_parts=english_parts).used_english is used_english
+
+
+def test_an_answer_loads_back_from_json() -> None:  # replay from the event log
+    event = LearnerAnswered(english_parts=("the second one",))
+    assert LearnerAnswered.model_validate_json(event.model_dump_json()) == event
+
+
+@pytest.mark.parametrize(
+    "event", [LearnerAnswered(), LearnerStillStuck(), SaidNothing()]
+)
+def test_events_cannot_be_changed_after_creation(event: BaseModel) -> None:
+    with pytest.raises(ValidationError, match="frozen"):
+        event.used_english = True  # type: ignore[attr-defined]
