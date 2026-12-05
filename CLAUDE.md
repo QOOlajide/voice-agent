@@ -59,8 +59,10 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
 - Part 3 (matcher) is done for the skeleton: `match()`, exact `resolve_term()`,
   `said_nothing()` (`matcher.py`, decision 14). The owner reviews
   the code and tests next.
-- Part 4 (ladder): state and events committed (135 test runs). Next:
-  `transition(state, event)`. See `docs/handoff.md` for open decisions.
+- Part 4 (ladder): state, events and the rung order in the config
+  (strict: the spec's order only) committed. `transition` started
+  (decision 17, item 21): rules 1–5 and 8 coded, only rule 8 tested
+  (145 test runs). Next: tests for rules 1–5, then decide rules 6, 7, 9. See `docs/handoff.md` for open decisions.
 - Open:
   - The seed (decision 16): bookshop or the mosque scene.
   - Stuck-phrase edge cases E1–E4 and E6 (decision 14).

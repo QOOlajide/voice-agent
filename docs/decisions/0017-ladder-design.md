@@ -138,6 +138,15 @@ Research (part 4):
     - `SaidNothing`: `said_nothing()` is True; changes no state for now
       (decision 14).
     The same events apply in every state; the state decides what they mean.
+    **`LearnerStillStuck` and `SaidNothing` have no fields (owner's choice).**
+    The state already holds the rung and the term, and the event's type is
+    the whole message. Who noticed (the judge, silence timing, fillers, tone)
+    is not stored: the ladder reacts the same either way (YAGNI). A field such
+    as `reason` is added only when `transition` must react differently to
+    different kinds of "still stuck" (for example, repeating a rung more
+    slowly after a long silence). It gets a default (`None`) so older events
+    in the log still load. The words themselves are read by the matcher and
+    the judge, never by the ladder.
     They live in `ladder.py`, next to their only user (Fowler: a domain
     event captures "things that can trigger a change to the state").
 18. **English answers are a field, not a new event.** All English ("the
@@ -171,10 +180,56 @@ Research (part 4):
     with real Arabic input are written down for the detector in
     `docs/ideas.md` 6.
 
-Open (outline next): the full list of events; the transitions; whether the
-rung order lives in `engine.config.json` (the spec's "ladder rules", and how
-OATutor and CTAT store hint sequences) or in code; the "لم أفهم" four times in
-a row gap (hint gaming).
+20. **The rung order lives in `engine.config.json` (owner's choice B).**
+    Engine spec, line 102: "`config/engine.config.json` — stuck phrases,
+    hesitation patterns, ladder rules. Versioned; every session records the
+    version." OATutor and CTAT also store hint sequences as data. Because
+    the config is versioned, a replayed session shows which order it used.
+    `transition` reads the order instead of adding 1 to the step. Trade-off:
+    a config field and its load-time checks now, where code (option A) would
+    have been enough until a different order is actually tested.
+    **Strict for now: only the spec's order is accepted** (owner's choice,
+    changed from "all five once each, in any order"). The config names the
+    rungs (`"cue"` … `"starter"`); the loader refuses any other list. The
+    fallback is not in it: it always comes last, because it gives the
+    answer away. Why strict: no other order has been tested, and research
+    on choosing hints adaptively is not settled (a Thompson Sampling bandit
+    was "only slightly more capable of selecting helpful support than
+    randomly selecting", Prihar et al.). What it still buys: `transition`
+    reads the order as data, so later something (Pipecat Flows, or a
+    component that learns what a learner responds to) can supply another
+    order without rewriting `transition` (`docs/ideas.md` 7). Trade-off: a
+    different order needs a code change to the check.
+
+21. **How `transition` is coded (first slice).**
+    - Signature: `transition(state, event, rung_order) → LadderState`. It
+      always returns a state, never True/False: "is the learner stuck?" is
+      held by `state.step`. The rung order is passed in, not read from the
+      file, so the function stays pure (Redux, "Rules of Reducers": "They
+      should only calculate the new state value based on the `state` and
+      `action` arguments").
+    - **One `match` case per event** (PEP 636), with `if state.step …`
+      inside each: the same event means different things in different
+      states (item 17). Strict pyright reports a missing case
+      (`reportMatchNotExhaustive` is "error" in strict mode).
+    - **`SaidNothing` returns the state unchanged** (rule 8): silence or
+      fillers alone are not confusion (decision 14). Returning the same
+      state means no rung change, no counter change and no term change.
+    - **New states are built by `_with`:**
+      `LadderState.model_validate(state.model_dump() | changes)`, because
+      `model_copy`'s updates are "not validated" (pydantic source). PEP 584:
+      on `|`, "the last-seen value (i.e. that from the right-hand operand)
+      wins". Weakness: pyright cannot check the field names in `changes`;
+      `extra="forbid"` catches typos when the code runs.
+    - **Open combinations raise `NotImplementedError`** (rules 6, 7, 9, and
+      events in impossible states) instead of guessing, until the owner
+      decides them.
+    - Rules 1–5 are coded but checked only by a walk-through; tests come
+      next. Rule 8 is tested with real events, not mocks (Mockito, "How to
+      write good tests": "Don't mock value objects").
+
+Open (outline next): the transitions; the "لم أفهم" four times in a row gap
+(hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
 only"; anything else unresolved "returns later"). If a learner is stuck on
 two separate words at once, should the state hold a list of terms instead?
@@ -188,6 +243,10 @@ two separate words at once, should the state hold a list of terms instead?
     new object per turn (negligible) → none expected.
   - **KISS / YAGNI** → one function, no library → we write the transition
     logic ourselves → many more states or features like diagrams.
+  - **Separation of concerns / config over code** (item 20) → the rung
+    order can change without a code change, and each session's config
+    version records it → a config field and load-time checks to write and
+    test → if the order never changes after real use, it was extra work.
   - **Testing** → table-driven tests (state, event → expected state) →
     the table must cover every state → none expected.
   - **Validation** → impossible values refused at creation → pydantic's small

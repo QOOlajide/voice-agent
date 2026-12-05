@@ -7,9 +7,13 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from talk_engine.config import EngineConfig, StuckPhrase, load_config
+from talk_engine.config import EngineConfig, LadderRules, StuckPhrase, load_config
+from talk_engine.ladder import LadderStep
 
 CONFIG_PATH = Path(__file__).parent.parent / "config" / "engine.config.json"
+
+# The spec's rung order, as written in the config (decision 17, item 20).
+SPEC_ORDER = ["cue", "repeat", "explain", "english_word", "starter"]
 
 
 def _phrase(**overrides: Any) -> dict[str, Any]:
@@ -95,8 +99,42 @@ def test_phrase_without_arabic_patterns_is_refused() -> None:
 def test_duplicate_ids_are_refused() -> None:
     with pytest.raises(ValidationError, match="duplicate"):
         EngineConfig.model_validate(
-            {"version": "1", "stuck_phrases": [_phrase(), _phrase()]}
+            {
+                "version": "1",
+                "stuck_phrases": [_phrase(), _phrase()],
+                "ladder": {"rung_order": SPEC_ORDER},
+            }
         )
+
+
+# --- the ladder's rung order (decision 17, item 20) -------------------------
+
+
+def test_shipped_rung_order_is_the_spec_order() -> None:
+    order = load_config(CONFIG_PATH).ladder.rung_order
+    assert order == (
+        LadderStep.CUE,
+        LadderStep.REPEAT,
+        LadderStep.EXPLAIN,
+        LadderStep.ENGLISH_WORD,
+        LadderStep.STARTER,
+    )
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        ["repeat", "cue", "explain", "english_word", "starter"],  # swapped
+        SPEC_ORDER[:4],  # starter missing
+        ["cue", "cue", "explain", "english_word", "starter"],  # cue twice
+        [*SPEC_ORDER, "fallback"],  # the fallback is always last, not listed
+        ["cue", "repeat", "explain", "english_word", "hint"],  # not a rung
+        [],  # empty
+    ],
+)
+def test_rung_order_must_be_the_spec_order_for_now(order: list[str]) -> None:
+    with pytest.raises(ValidationError, match="rung_order must be the spec order"):
+        LadderRules.model_validate({"rung_order": order})
 
 
 # --- loading behaviour --------------------------------------------------------

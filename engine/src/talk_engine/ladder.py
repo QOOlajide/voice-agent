@@ -90,3 +90,50 @@ class SaidNothing(BaseModel):
 
 
 LadderEvent = LearnerStuck | LearnerAnswered | LearnerStillStuck | SaidNothing
+
+
+# --- Transition: one learner turn moves the ladder (decision 17, item 9) ----
+
+
+def transition(
+    state: LadderState, event: LadderEvent, rung_order: tuple[LadderStep, ...]
+) -> LadderState:
+    """Return the ladder's new state after one learner turn. Pure: the old
+    state is never changed, and nothing outside is read or written."""
+    match event:
+        case SaidNothing():
+            return state  # rule 8: silence is not confusion (decision 14)
+
+        case LearnerStuck(entry_rung=rung, term=term):
+            if state.step is LadderStep.NOT_RESCUING:
+                return _with(state, step=rung, term=term)  # rule 1: start
+            if state.step in rung_order:
+                # rule 3: "lam afham again, mid-ladder → next rung" (spec)
+                return _with(state, step=_next_rung(state.step, rung_order))
+            raise NotImplementedError(f"stuck during {state.step.name}: open")
+
+        case LearnerStillStuck():
+            if state.step in rung_order:
+                # rule 2: the help did not land, so climb one rung
+                return _with(state, step=_next_rung(state.step, rung_order))
+            raise NotImplementedError(f"still stuck during {state.step.name}: open")
+
+        case LearnerAnswered():
+            if state.step in rung_order:
+                # rule 4: "Stop the moment the learner succeeds" (spec)
+                return _with(state, step=LadderStep.CONCEPT_CHECK)
+            if state.step is LadderStep.CONCEPT_CHECK:
+                # rule 5: the meaning landed, so the rescue is over
+                return _with(state, step=LadderStep.NOT_RESCUING, term=None)
+            raise NotImplementedError(f"answered during {state.step.name}: open")
+
+
+def _next_rung(step: LadderStep, rung_order: tuple[LadderStep, ...]) -> LadderStep:
+    """The rung after `step` in the config's order; after the last, the fallback."""
+    i = rung_order.index(step)
+    return rung_order[i + 1] if i + 1 < len(rung_order) else LadderStep.FALLBACK
+
+
+def _with(state: LadderState, **changes: object) -> LadderState:
+    """A new state with `changes`, fully validated (model_copy would skip it)."""
+    return LadderState.model_validate(state.model_dump() | changes)
