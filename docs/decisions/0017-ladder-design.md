@@ -201,6 +201,33 @@ Research (part 4):
     order without rewriting `transition` (`docs/ideas.md` 7). Trade-off: a
     different order needs a code change to the check.
 
+21. **How `transition` is coded (first slice).**
+    - Signature: `transition(state, event, rung_order) → LadderState`. It
+      always returns a state, never True/False: "is the learner stuck?" is
+      held by `state.step`. The rung order is passed in, not read from the
+      file, so the function stays pure (Redux, "Rules of Reducers": "They
+      should only calculate the new state value based on the `state` and
+      `action` arguments").
+    - **One `match` case per event** (PEP 636), with `if state.step …`
+      inside each: the same event means different things in different
+      states (item 17). Strict pyright reports a missing case
+      (`reportMatchNotExhaustive` is "error" in strict mode).
+    - **`SaidNothing` returns the state unchanged** (rule 8): silence or
+      fillers alone are not confusion (decision 14). Returning the same
+      state means no rung change, no counter change and no term change.
+    - **New states are built by `_with`:**
+      `LadderState.model_validate(state.model_dump() | changes)`, because
+      `model_copy`'s updates are "not validated" (pydantic source). PEP 584:
+      on `|`, "the last-seen value (i.e. that from the right-hand operand)
+      wins". Weakness: pyright cannot check the field names in `changes`;
+      `extra="forbid"` catches typos when the code runs.
+    - **Open combinations raise `NotImplementedError`** (rules 6, 7, 9, and
+      events in impossible states) instead of guessing, until the owner
+      decides them.
+    - Rules 1–5 are coded but checked only by a walk-through; tests come
+      next. Rule 8 is tested with real events, not mocks (Mockito, "How to
+      write good tests": "Don't mock value objects").
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X

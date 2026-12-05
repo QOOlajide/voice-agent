@@ -3,6 +3,7 @@
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from talk_engine.config import SPEC_RUNG_ORDER
 from talk_engine.ladder import (
     LadderState,
     LadderStep,
@@ -10,6 +11,7 @@ from talk_engine.ladder import (
     LearnerStillStuck,
     LearnerStuck,
     SaidNothing,
+    transition,
 )
 
 
@@ -146,3 +148,21 @@ def test_an_answer_loads_back_from_json() -> None:  # replay from the event log
 def test_events_cannot_be_changed_after_creation(event: BaseModel) -> None:
     with pytest.raises(ValidationError, match="frozen"):
         event.used_english = True  # type: ignore[attr-defined]
+
+
+# --- transition (decision 17, item 9) ---------------------------------------
+
+RUNG_ORDER = SPEC_RUNG_ORDER  # the order the shipped config holds
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        LadderState(),  # not rescuing
+        LadderState(step=LadderStep.EXPLAIN, term="طبعة"),  # mid-rescue
+        LadderState(step=LadderStep.CONCEPT_CHECK, term="طبعة", step_down=2),
+    ],
+)
+def test_saying_nothing_changes_nothing(state: LadderState) -> None:
+    # rule 8: silence is not confusion (decision 14), in any state
+    assert transition(state, SaidNothing(), RUNG_ORDER) == state
