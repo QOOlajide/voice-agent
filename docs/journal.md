@@ -24,6 +24,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-02 | `4f6bf0e` | 142 | rung order in the config: 7 runs |
 | 2026-12-05 | `be6f64c` | 145 | transition starter, rule 8 (said nothing): 3 runs |
 | 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
+| 2026-12-07 | (this commit) | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -185,6 +186,18 @@ Each entry: what happened → how it was found → what changed → the lesson.
   drop it (item 24, choice B), and 2 rows were added (a new word; no term
   and an English answer). Failing first: with the rule removed, all rows
   failed. Lesson: vary the inputs a rule ignores, to prove it ignores them.
+
+- **Only a different order can tell "read the list" from "add 1".**
+  Break-it check: `_next_rung` was changed to `step + 1`. Every rules-table
+  row still passed, because with the spec's order both give the same next
+  rung; only `test_next_rung_follows_the_order_given` (a swapped order)
+  failed. Lesson: when two implementations agree on the normal inputs, a
+  test needs an input where they disagree.
+- **Draft rows that went stale while waiting.** The "refuse to guess"
+  rows were drafted before rules 6, 7 and 9 were decided. By commit time,
+  rule 7 was coded (its row would have failed) and "still stuck with no
+  rescue" was decided as a real error (item 25), so both rows were
+  dropped and the test renamed from "undecided" to "not coded yet".
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

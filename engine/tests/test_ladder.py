@@ -186,3 +186,81 @@ def test_any_answer_after_the_fallback_ends_the_rescue(
     # rule 7 (decision 17, item 24): no concept check, the conversation goes on
     state = LadderState(step=LadderStep.FALLBACK, term=term)
     assert transition(state, event, RUNG_ORDER) == LadderState()
+
+
+S = LadderStep
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # rule 1: a rescue starts on the matcher's entry rung, with its term
+        (
+            LadderState(),
+            LearnerStuck(entry_rung=S.EXPLAIN, term="طبعة"),
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+        ),
+        (
+            LadderState(),
+            LearnerStuck(entry_rung=S.CUE),
+            LadderState(step=S.CUE),
+        ),
+        # rule 2: still stuck climbs one rung; the other fields are kept
+        (
+            LadderState(step=S.CUE, step_down=1),
+            LearnerStillStuck(),
+            LadderState(step=S.REPEAT, step_down=1),
+        ),
+        # rule 2: after the last rung comes the fallback
+        (
+            LadderState(step=S.STARTER, term="طبعة"),
+            LearnerStillStuck(),
+            LadderState(step=S.FALLBACK, term="طبعة"),
+        ),
+        # rule 3: "lam afham again, mid-ladder → next rung" (spec), whatever
+        # entry rung the new stuck phrase carries; the term is kept
+        (
+            LadderState(step=S.REPEAT, term="طبعة"),
+            LearnerStuck(entry_rung=S.CUE),
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+        ),
+        # rule 4: an answer on a rung goes to the concept check
+        (
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+            LearnerAnswered(),
+            LadderState(step=S.CONCEPT_CHECK, term="طبعة"),
+        ),
+        # rule 5: an answer in the concept check ends the rescue
+        (
+            LadderState(step=S.CONCEPT_CHECK, term="طبعة"),
+            LearnerAnswered(),
+            LadderState(),
+        ),
+    ],
+)
+def test_transition_rules(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RUNG_ORDER) == expected
+
+
+def test_next_rung_follows_the_order_given() -> None:
+    # transition reads the order (decision 17, item 20), it does not add 1
+    swapped = (S.REPEAT, S.CUE, S.EXPLAIN, S.ENGLISH_WORD, S.STARTER)
+    new = transition(LadderState(step=S.REPEAT), LearnerStillStuck(), swapped)
+    assert new.step is S.CUE
+
+
+@pytest.mark.parametrize(
+    ("state", "event"),
+    [
+        (LadderState(), LearnerAnswered()),  # rule 9: needs the counters
+        (LadderState(step=S.CONCEPT_CHECK), LearnerStillStuck()),  # rule 6
+        (LadderState(step=S.CONCEPT_CHECK), LearnerStuck(entry_rung=S.CUE)),  # item 25
+    ],
+)
+def test_rules_not_coded_yet_refuse_to_guess(
+    state: LadderState, event: LadderEvent
+) -> None:
+    with pytest.raises(NotImplementedError, match="open"):
+        transition(state, event, RUNG_ORDER)
