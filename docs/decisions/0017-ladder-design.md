@@ -285,6 +285,23 @@ Research (part 4):
       judge sends it, so it means a bug upstream. Trade-off: the caller
       must catch it so one bad turn does not stop the scene.
 
+26. **A new word mid-ladder: rescue it only if it matters (owner's choice).**
+    The owner's concern: perfectionist learners try to understand every
+    word, but the scene has a goal, and rescuing everything abuses the
+    ladder (research: hint gaming).
+    - The new word is one of the scene's target words: a fresh rescue at
+      the stuck phrase's entry rung; the old word "returns later" (spec).
+      In `transition`, a `LearnerStuck` whose term differs from the
+      state's term starts a fresh rescue.
+    - Any other word: no ladder. Khālid says "لا بأس" (optionally a
+      one-line gloss) and carries on. The caller decides this (it knows the
+      target words, through `resolve_term`) and sends no `LearnerStuck`.
+      This adopts idea 2b (`docs/ideas.md`).
+    - The overall brake stays item 5 (3 rescues in 5 turns → step-down +1);
+      a hard limit per scene waits for real sessions.
+    - Trade-off: a learner may leave without understanding a minor word,
+      on purpose: the goal comes first.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
