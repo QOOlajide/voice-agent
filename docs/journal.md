@@ -23,7 +23,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-01 | `abb0c10` | 135 | ladder events: 11 runs |
 | 2026-12-02 | `4f6bf0e` | 142 | rung order in the config: 7 runs |
 | 2026-12-05 | `be6f64c` | 145 | transition starter, rule 8 (said nothing): 3 runs |
-| 2026-12-07 | (this commit) | 150 | rule 7 (after the fallback): 5 runs |
+| 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
 
 ## Tests that were wrong, or caught something
 
