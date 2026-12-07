@@ -16,10 +16,10 @@ Where the work stopped, so the next session can pick it up without the chat.
   uv run pyright && uv run pytest` from `engine/`.
 - **Part 4, the ladder, is in progress.** Committed: `LadderStep` and
   `LadderState` (decision 17). **Committed (2026-12-01):** the four events
-  (`LearnerStuck`, `LearnerAnswered`, `LearnerStillStuck`, `SaidNothing`,
+  (`LearnerStuck`, `LearnerAnswered`, `DidNotCommunicate`, `SaidNothing`,
   union `LadderEvent`) and 12 test runs (136 in total), break-it checked. The
   patch is below. The owner reviewed `LearnerStuck` line by line; still to
-  review: `LearnerAnswered`, `LearnerStillStuck`, `SaidNothing`, the union,
+  review: `LearnerAnswered`, `DidNotCommunicate`, `SaidNothing`, the union,
   then the tests. Commit only after the owner approves; add a journal entry
   (rule 12: 12 runs, 136 total; pydantic checks "frozen" before unknown
   fields, so setting `used_english` on `SaidNothing` raises "Instance is

@@ -26,6 +26,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
 | 2026-12-07 | `abf1d82` | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
 | 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
+| 2026-12-07 | (this commit) | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
 
 ## Tests that were wrong, or caught something
 
@@ -207,6 +208,17 @@ Each entry: what happened → how it was found → what changed → the lesson.
   then asked why "on a rung?" was checked twice; the two `if`s were nested
   so it is checked once (DRY), with no test change. Lesson: a refactor that
   keeps the tests green is the tests doing their job.
+
+- **A test written for a rule the owner then overturned.** The first
+  version raised `ValueError` when "still stuck" arrived with no rescue
+  running (item 25), with a test that failed first and then passed. Before
+  committing, the owner asked whether being stuck always means a rescue.
+  Working through "أريد كتاب" to "which edition?" showed the judge's "no"
+  will happen on normal turns: a speaking problem, not a bug. The test was
+  replaced by "changes nothing" (item 27), checked against the old code
+  (it failed on the error), and the event was renamed `DidNotCommunicate`
+  so its name covers both cases. Lesson: a green test only proves the code
+  matches the rule; the rule itself still needs questioning.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

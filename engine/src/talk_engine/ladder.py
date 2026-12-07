@@ -77,8 +77,10 @@ class LearnerAnswered(BaseModel):
         return bool(self.english_parts)
 
 
-class LearnerStillStuck(BaseModel):
-    """An answer during a rescue that did not communicate (needs the judge)."""
+class DidNotCommunicate(BaseModel):
+    """The judge's "no": the answer did not get the meaning across. During a
+    rescue the help did not land; outside one, the turn is simply not a success
+    (decision 17, item 27)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -89,7 +91,7 @@ class SaidNothing(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
-LadderEvent = LearnerStuck | LearnerAnswered | LearnerStillStuck | SaidNothing
+LadderEvent = LearnerStuck | LearnerAnswered | DidNotCommunicate | SaidNothing
 
 
 # --- Transition: one learner turn moves the ladder (decision 17, item 9) ----
@@ -104,7 +106,7 @@ def transition(
         case SaidNothing():
             return state  # rule 8: silence is not confusion (decision 14)
 
-        case LearnerStuck() | LearnerStillStuck() | LearnerAnswered() if (
+        case LearnerStuck() | DidNotCommunicate() | LearnerAnswered() if (
             state.step is LadderStep.FALLBACK
         ):
             # rule 7: after the English explanation, any answer ends the
@@ -124,11 +126,16 @@ def transition(
                 return _with(state, step=_next_rung(state.step, rung_order))
             raise NotImplementedError(f"stuck during {state.step.name}: open")
 
-        case LearnerStillStuck():
+        case DidNotCommunicate():
             if state.step in rung_order:
                 # rule 2: the help did not land, so climb one rung
                 return _with(state, step=_next_rung(state.step, rung_order))
-            raise NotImplementedError(f"still stuck during {state.step.name}: open")
+            if state.step is LadderStep.NOT_RESCUING:
+                # a normal turn that did not land ("أريد كتاب" to "which
+                # edition?"): a speaking problem, not an understanding one, so
+                # the ladder does not move; Khālid rephrases (item 27)
+                return state
+            raise NotImplementedError(f"missed answer during {state.step.name}: open")
 
         case LearnerAnswered():
             if state.step in rung_order:

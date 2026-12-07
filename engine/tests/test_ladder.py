@@ -5,11 +5,11 @@ from pydantic import BaseModel, ValidationError
 
 from talk_engine.config import SPEC_RUNG_ORDER
 from talk_engine.ladder import (
+    DidNotCommunicate,
     LadderEvent,
     LadderState,
     LadderStep,
     LearnerAnswered,
-    LearnerStillStuck,
     LearnerStuck,
     SaidNothing,
     transition,
@@ -144,7 +144,7 @@ def test_an_answer_loads_back_from_json() -> None:  # replay from the event log
 
 
 @pytest.mark.parametrize(
-    "event", [LearnerAnswered(), LearnerStillStuck(), SaidNothing()]
+    "event", [LearnerAnswered(), DidNotCommunicate(), SaidNothing()]
 )
 def test_events_cannot_be_changed_after_creation(event: BaseModel) -> None:
     with pytest.raises(ValidationError, match="frozen"):
@@ -173,7 +173,7 @@ def test_saying_nothing_changes_nothing(state: LadderState) -> None:
     ("term", "event"),
     [
         ("طبعة", LearnerAnswered()),
-        ("طبعة", LearnerStillStuck()),
+        ("طبعة", DidNotCommunicate()),
         ("طبعة", LearnerStuck(entry_rung=LadderStep.CUE)),
         # a new word right after the fallback is dropped too (item 24, choice B)
         ("طبعة", LearnerStuck(entry_rung=LadderStep.EXPLAIN, term="قلم")),
@@ -205,16 +205,16 @@ S = LadderStep
             LearnerStuck(entry_rung=S.CUE),
             LadderState(step=S.CUE),
         ),
-        # rule 2: still stuck climbs one rung; the other fields are kept
+        # rule 2: a missed answer climbs one rung; the other fields are kept
         (
             LadderState(step=S.CUE, step_down=1),
-            LearnerStillStuck(),
+            DidNotCommunicate(),
             LadderState(step=S.REPEAT, step_down=1),
         ),
         # rule 2: after the last rung comes the fallback
         (
             LadderState(step=S.STARTER, term="طبعة"),
-            LearnerStillStuck(),
+            DidNotCommunicate(),
             LadderState(step=S.FALLBACK, term="طبعة"),
         ),
         # rule 3: "lam afham again, mid-ladder → next rung" (spec), whatever
@@ -247,7 +247,7 @@ def test_transition_rules(
 def test_next_rung_follows_the_order_given() -> None:
     # transition reads the order (decision 17, item 20), it does not add 1
     swapped = (S.REPEAT, S.CUE, S.EXPLAIN, S.ENGLISH_WORD, S.STARTER)
-    new = transition(LadderState(step=S.REPEAT), LearnerStillStuck(), swapped)
+    new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), swapped)
     assert new.step is S.CUE
 
 
@@ -255,7 +255,7 @@ def test_next_rung_follows_the_order_given() -> None:
     ("state", "event"),
     [
         (LadderState(), LearnerAnswered()),  # rule 9: needs the counters
-        (LadderState(step=S.CONCEPT_CHECK), LearnerStillStuck()),  # rule 6
+        (LadderState(step=S.CONCEPT_CHECK), DidNotCommunicate()),  # rule 6
         (LadderState(step=S.CONCEPT_CHECK), LearnerStuck(entry_rung=S.CUE)),  # item 25
     ],
 )
@@ -286,3 +286,10 @@ def test_a_new_word_mid_ladder_starts_a_fresh_rescue(
 ) -> None:
     state = LadderState(step=S.EXPLAIN, term="طبعة")  # rescuing طبعة, rung 3
     assert transition(state, event, RUNG_ORDER) == expected
+
+
+def test_a_missed_answer_outside_a_rescue_changes_nothing() -> None:
+    # "أريد كتاب" to "which edition?": a speaking problem, not an
+    # understanding one, so no rescue starts (decision 17, item 27)
+    state = LadderState(step_down=1)
+    assert transition(state, DidNotCommunicate(), RUNG_ORDER) == state

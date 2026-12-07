@@ -133,12 +133,13 @@ Research (part 4):
     - `LearnerAnswered(english_parts)`, with `used_english` derived from it:
       the learner got their
       meaning across (item 16).
-    - `LearnerStillStuck`: an answer during a rescue that did not
-      communicate; only the judge can say this, so it is unused until then.
+    - `DidNotCommunicate` (named `LearnerStillStuck` until item 27): the
+      judge's "no", an answer that did not get the meaning across, during a
+      rescue or not; only the judge can say this, so it is unused until then.
     - `SaidNothing`: `said_nothing()` is True; changes no state for now
       (decision 14).
     The same events apply in every state; the state decides what they mean.
-    **`LearnerStillStuck` and `SaidNothing` have no fields (owner's choice).**
+    **`DidNotCommunicate` and `SaidNothing` have no fields (owner's choice).**
     The state already holds the rung and the term, and the event's type is
     the whole message. Who noticed (the judge, silence timing, fillers, tone)
     is not stored: the ladder reacts the same either way (YAGNI). A field such
@@ -284,9 +285,8 @@ Research (part 4):
     - A stuck phrase during the concept check (e.g. "لم أفهم") counts as a
       failed check: rule 6 applies (back once, then let go). Trade-off: a
       stuck phrase about another word is treated as about this one.
-    - `LearnerStillStuck` with no rescue running raises an error: only the
-      judge sends it, so it means a bug upstream. Trade-off: the caller
-      must catch it so one bad turn does not stop the scene.
+    - (Replaced by item 27.) `LearnerStillStuck` with no rescue running was
+      first to raise an error, as a bug upstream.
 
 26. **A new word mid-ladder: rescue it only if it matters (owner's choice).**
     The owner's concern: perfectionist learners try to understand every
@@ -304,6 +304,23 @@ Research (part 4):
       a hard limit per scene waits for real sessions.
     - Trade-off: a learner may leave without understanding a minor word,
       on purpose: the goal comes first.
+
+27. **The judge's "no" outside a rescue changes nothing; the event is
+    renamed `DidNotCommunicate` (owner's choice, replacing item 25's
+    error).** The owner pointed out that a normal turn can fail without the
+    learner being stuck: "أريد كتاب" to "which edition?" shows the question
+    was understood but the answer did not land. That is a speaking problem,
+    not an understanding one, and the ladder exists for understanding.
+    - During a rescue: the help did not land, climb one rung (rule 2).
+    - Outside a rescue: the ladder does not move; Khālid rephrases or
+      narrows the question (step-down's job, e.g. "الأولى أم الثانية؟"), in
+      the spirit of not over-teaching.
+    - For the counters (later): it is **not a success**, so it resets
+      `successes_in_a_row`, keeping step-down from easing too early.
+    - Renamed from `LearnerStillStuck`, because "still stuck" read as
+      "only during a rescue" and hid the second case.
+    - Trade-off: the ladder does not record a missed normal turn as a
+      state change; only the counters will see it.
 
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
