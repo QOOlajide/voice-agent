@@ -268,6 +268,23 @@ Research (part 4):
       before a rescue closes (conflicts with the spec's "Passive only.
       Help is never gated on saying a phrase"; decision 18 stands).
 
+24. **After the fallback, the learner's next turn ends the rescue (rule 7,
+    owner's choice).** Spec: "| fallback | brief full explanation in
+    English | then step down |". Any answer, stuck or still stuck, goes
+    back to not rescuing with the term cleared, and counts as a failed
+    rescue (step-down +1); the conversation continues. No concept check:
+    the spec gives one only "after a successful rescue". `SaidNothing`
+    still changes nothing (rule 8). Trade-off: whether the English
+    explanation landed is not checked; the word "returns later".
+
+25. **Two edge cases (owner's choices).**
+    - A stuck phrase during the concept check (e.g. "لم أفهم") counts as a
+      failed check: rule 6 applies (back once, then let go). Trade-off: a
+      stuck phrase about another word is treated as about this one.
+    - `LearnerStillStuck` with no rescue running raises an error: only the
+      judge sends it, so it means a bug upstream. Trade-off: the caller
+      must catch it so one bad turn does not stop the scene.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
