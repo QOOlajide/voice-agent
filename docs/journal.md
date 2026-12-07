@@ -25,7 +25,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-05 | `be6f64c` | 145 | transition starter, rule 8 (said nothing): 3 runs |
 | 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
 | 2026-12-07 | `abf1d82` | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
-| 2026-12-07 | (this commit) | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
+| 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
 
 ## Tests that were wrong, or caught something
 
