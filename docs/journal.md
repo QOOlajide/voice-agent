@@ -26,7 +26,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
 | 2026-12-07 | `abf1d82` | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
 | 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
-| 2026-12-07 | (this commit) | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
+| 2026-12-07 | `8ce25c6` | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
 
 ## Tests that were wrong, or caught something
 
