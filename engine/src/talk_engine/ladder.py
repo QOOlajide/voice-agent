@@ -104,6 +104,13 @@ def transition(
         case SaidNothing():
             return state  # rule 8: silence is not confusion (decision 14)
 
+        case LearnerStuck() | LearnerStillStuck() | LearnerAnswered() if (
+            state.step is LadderStep.FALLBACK
+        ):
+            # rule 7: after the English explanation, any answer ends the
+            # rescue and the conversation continues (decision 17, item 24)
+            return _with(state, step=LadderStep.NOT_RESCUING, term=None)
+
         case LearnerStuck(entry_rung=rung, term=term):
             if state.step is LadderStep.NOT_RESCUING:
                 return _with(state, step=rung, term=term)  # rule 1: start

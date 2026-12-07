@@ -5,6 +5,7 @@ from pydantic import BaseModel, ValidationError
 
 from talk_engine.config import SPEC_RUNG_ORDER
 from talk_engine.ladder import (
+    LadderEvent,
     LadderState,
     LadderStep,
     LearnerAnswered,
@@ -166,3 +167,22 @@ RUNG_ORDER = SPEC_RUNG_ORDER  # the order the shipped config holds
 def test_saying_nothing_changes_nothing(state: LadderState) -> None:
     # rule 8: silence is not confusion (decision 14), in any state
     assert transition(state, SaidNothing(), RUNG_ORDER) == state
+
+
+@pytest.mark.parametrize(
+    ("term", "event"),
+    [
+        ("طبعة", LearnerAnswered()),
+        ("طبعة", LearnerStillStuck()),
+        ("طبعة", LearnerStuck(entry_rung=LadderStep.CUE)),
+        # a new word right after the fallback is dropped too (item 24, choice B)
+        ("طبعة", LearnerStuck(entry_rung=LadderStep.EXPLAIN, term="قلم")),
+        (None, LearnerAnswered(english_parts=("the second one",))),
+    ],
+)
+def test_any_answer_after_the_fallback_ends_the_rescue(
+    term: str | None, event: LadderEvent
+) -> None:
+    # rule 7 (decision 17, item 24): no concept check, the conversation goes on
+    state = LadderState(step=LadderStep.FALLBACK, term=term)
+    assert transition(state, event, RUNG_ORDER) == LadderState()

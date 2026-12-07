@@ -276,6 +276,9 @@ Research (part 4):
     the spec gives one only "after a successful rescue". `SaidNothing`
     still changes nothing (rule 8). Trade-off: whether the English
     explanation landed is not checked; the word "returns later".
+    This holds even for a new target word right after the fallback (owner's
+    choice B over item 26): "ما معنى قلم؟" ends the rescue and "قلم" returns
+    later, so the learner gets a breather after a failed rescue.
 
 25. **Two edge cases (owner's choices).**
     - A stuck phrase during the concept check (e.g. "لم أفهم") counts as a

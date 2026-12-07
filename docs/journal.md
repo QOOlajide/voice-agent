@@ -23,6 +23,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-01 | `abb0c10` | 135 | ladder events: 11 runs |
 | 2026-12-02 | `4f6bf0e` | 142 | rung order in the config: 7 runs |
 | 2026-12-05 | `be6f64c` | 145 | transition starter, rule 8 (said nothing): 3 runs |
+| 2026-12-07 | (this commit) | 150 | rule 7 (after the fallback): 5 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -175,6 +176,15 @@ Each entry: what happened → how it was found → what changed → the lesson.
   the uncommitted `transition` code. The change was undone by editing the
   line back instead. Lesson: `git checkout -- file` throws away every
   uncommitted change in that file, not just the last one.
+
+- **A question about inputs exposed a clash between two decisions.** The
+  rule 7 test first had 3 rows, all with the same term. The owner asked
+  whether it holds with different terms; a quick run showed the rule
+  ignores terms, and that a new word right after the fallback would be
+  dropped, against item 26 (rescue a new target word). The owner chose to
+  drop it (item 24, choice B), and 2 rows were added (a new word; no term
+  and an English answer). Failing first: with the rule removed, all rows
+  failed. Lesson: vary the inputs a rule ignores, to prove it ignores them.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`
