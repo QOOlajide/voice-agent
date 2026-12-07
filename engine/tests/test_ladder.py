@@ -264,3 +264,25 @@ def test_rules_not_coded_yet_refuse_to_guess(
 ) -> None:
     with pytest.raises(NotImplementedError, match="open"):
         transition(state, event, RUNG_ORDER)
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        # a new word starts a fresh rescue at its entry rung (item 26)
+        (
+            LearnerStuck(entry_rung=S.EXPLAIN, term="قلم"),
+            LadderState(step=S.EXPLAIN, term="قلم"),
+        ),
+        # the same word again is "lam afham again": next rung (rule 3)
+        (
+            LearnerStuck(entry_rung=S.EXPLAIN, term="طبعة"),
+            LadderState(step=S.ENGLISH_WORD, term="طبعة"),
+        ),
+    ],
+)
+def test_a_new_word_mid_ladder_starts_a_fresh_rescue(
+    event: LearnerStuck, expected: LadderState
+) -> None:
+    state = LadderState(step=S.EXPLAIN, term="طبعة")  # rescuing طبعة, rung 3
+    assert transition(state, event, RUNG_ORDER) == expected

@@ -25,6 +25,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-05 | `be6f64c` | 145 | transition starter, rule 8 (said nothing): 3 runs |
 | 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
 | 2026-12-07 | `abf1d82` | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
+| 2026-12-07 | (this commit) | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -198,6 +199,14 @@ Each entry: what happened → how it was found → what changed → the lesson.
   rule 7 was coded (its row would have failed) and "still stuck with no
   rescue" was decided as a real error (item 25), so both rows were
   dropped and the test renamed from "undecided" to "not coded yet".
+
+- **A contrast row that passed before the code.** The new-word test has
+  two rows: a new word (fresh rescue) and the same word again (next rung).
+  Before the code, only the first failed; the second describes behaviour
+  that must not change, so it passing both times is the point. The owner
+  then asked why "on a rung?" was checked twice; the two `if`s were nested
+  so it is checked once (DRY), with no test change. Lesson: a refactor that
+  keeps the tests green is the tests doing their job.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

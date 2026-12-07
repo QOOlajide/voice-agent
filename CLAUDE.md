@@ -61,9 +61,9 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
   the code and tests next.
 - Part 4 (ladder): state, events and the rung order in the config
   (strict: the spec's order only) committed. `transition` started
-  (decision 17, item 21): rules 1–5, 7 and 8 coded and tested (161 test
-  runs). Rules 6, 9 and the new-word rule decided (items 22–26). Next
-  slices: new word (item 26), "still stuck, no rescue" raises (item 25),
+  (decision 17, item 21): rules 1–5, 7, 8 and the new word (item 26)
+  coded and tested (163 test runs). Rules 6 and 9 decided (items 22–25).
+  Next slices: "still stuck, no rescue" raises (item 25),
   rule 6, the restart (item 23), counters + rule 9. See `docs/handoff.md` for open decisions.
 - Open:
   - The seed (decision 16): bookshop or the mosque scene.

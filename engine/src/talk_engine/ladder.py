@@ -115,6 +115,11 @@ def transition(
             if state.step is LadderStep.NOT_RESCUING:
                 return _with(state, step=rung, term=term)  # rule 1: start
             if state.step in rung_order:
+                if term is not None and term != state.term:
+                    # a new word mid-ladder: a fresh rescue; the old word
+                    # returns later. The caller sends this only for target
+                    # words (decision 17, item 26)
+                    return _with(state, step=rung, term=term)
                 # rule 3: "lam afham again, mid-ladder → next rung" (spec)
                 return _with(state, step=_next_rung(state.step, rung_order))
             raise NotImplementedError(f"stuck during {state.step.name}: open")
