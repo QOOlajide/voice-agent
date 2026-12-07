@@ -228,6 +228,46 @@ Research (part 4):
       next. Rule 8 is tested with real events, not mocks (Mockito, "How to
       write good tests": "Don't mock value objects").
 
+22. **A failed concept check goes back once, then lets go (rule 6, owner's
+    choice).** Spec: "Wrong answer → resume the ladder", without saying
+    where.
+    - First failed check: back to the rung the learner answered on (option
+      A), not the next one: the owner does not want learners pushed toward
+      the fallback faster. The state remembers that rung (a new field,
+      e.g. `rescue_rung`, set only during the concept check).
+    - Second failed check in the same rescue: the rescue ends without
+      giving the answer; the word "returns later" (spec) and the
+      conversation carries on. Rejected: the fallback (Khālid gives the
+      answer, a "bottom-out hint") and climbing on.
+    - Rejected: dropping back to the cue (rung 1) after a failed check
+      (an outside AI's suggestion), because it gives less help after a
+      failure.
+    - A rescue dropped this way counts as a failed rescue for step-down
+      (+1), like the fallback (owner's choice): the word was not resolved,
+      so the conversation eases. Extends the spec's "Unresolved item
+      (fallback used) → +1". Trade-off: step-down rises without the
+      learner hearing the answer.
+23. **When "explain" fails, the rescue restarts once, with a completion
+    prompt as rung 3 (owner's choice).** A completion prompt gives a
+    parallel model and leaves a slot ("Ana Yusuf. Anta ___") instead of
+    explaining in more words; the owner judges it better for learners who
+    know few words, and keeps it for intermediate learners on the second
+    pass.
+    - Still stuck on `EXPLAIN` → back to the first rung, and on the way up
+      rung 3 is the completion prompt: cue → repeat → completion → English
+      word → starter → fallback. This replaces "next rung" for `EXPLAIN` on
+      the first pass only; the restart happens once per rescue.
+    - Needs: a new `LadderStep` member for the completion prompt (added at
+      the end, so the numbers of existing steps, already in logged events,
+      do not change), a state field for "already restarted", and the
+      second-pass order in the config next to `rung_order`.
+    - Changes the spec: its rung 3 is "Explain using known words"; its
+      ladder has no restart.
+    - Not adopted: an outside AI's claim that Speechmatics has a "Melia"
+      multilingual model family (not verified); asking for the Arabic
+      before a rescue closes (conflicts with the spec's "Passive only.
+      Help is never gated on saying a phrase"; decision 18 stands).
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
