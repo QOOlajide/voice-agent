@@ -38,11 +38,27 @@ class LadderState(BaseModel):
     recent_rescues: tuple[bool, ...] = ()  # recent turns: was each one a rescue?
     successes_in_a_row: int = Field(default=0, ge=0)
     failures_at_max: int = Field(default=0, ge=0)  # failed rescues in a row at 2
+    # rule 6 (decision 17, item 22): during the concept check, the rung the
+    # learner answered on, to go back to once (a "history state"); and whether
+    # that one go-back has been used in this rescue
+    rescue_rung: LadderStep | None = None
+    check_retried: bool = False
 
     @model_validator(mode="after")
     def _no_term_outside_a_rescue(self) -> Self:
         if self.step is LadderStep.NOT_RESCUING and self.term is not None:
             raise ValueError("a term is only kept during a rescue")
+        return self
+
+    @model_validator(mode="after")
+    def _rule_6_memory_fits_the_step(self) -> Self:
+        if self.rescue_rung is not None:
+            if self.step is not LadderStep.CONCEPT_CHECK:
+                raise ValueError("rescue_rung is kept only during the concept check")
+            if not LadderStep.CUE <= self.rescue_rung <= LadderStep.STARTER:
+                raise ValueError("rescue_rung must be a rung (1-5)")
+        if self.check_retried and self.step is LadderStep.NOT_RESCUING:
+            raise ValueError("check_retried is kept only during a rescue")
         return self
 
 
@@ -77,8 +93,10 @@ class LearnerAnswered(BaseModel):
         return bool(self.english_parts)
 
 
-class LearnerStillStuck(BaseModel):
-    """An answer during a rescue that did not communicate (needs the judge)."""
+class DidNotCommunicate(BaseModel):
+    """The judge's "no": the answer did not get the meaning across. During a
+    rescue the help did not land; outside one, the turn is simply not a success
+    (decision 17, item 27)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -89,7 +107,7 @@ class SaidNothing(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
-LadderEvent = LearnerStuck | LearnerAnswered | LearnerStillStuck | SaidNothing
+LadderEvent = LearnerStuck | LearnerAnswered | DidNotCommunicate | SaidNothing
 
 
 # --- Transition: one learner turn moves the ladder (decision 17, item 9) ----
@@ -104,19 +122,36 @@ def transition(
         case SaidNothing():
             return state  # rule 8: silence is not confusion (decision 14)
 
+        case LearnerStuck() | DidNotCommunicate() | LearnerAnswered() if (
+            state.step is LadderStep.FALLBACK
+        ):
+            # rule 7: after the English explanation, any answer ends the
+            # rescue and the conversation continues (decision 17, item 24)
+            return _with(state, step=LadderStep.NOT_RESCUING, term=None)
+
         case LearnerStuck(entry_rung=rung, term=term):
             if state.step is LadderStep.NOT_RESCUING:
                 return _with(state, step=rung, term=term)  # rule 1: start
             if state.step in rung_order:
+                if term is not None and term != state.term:
+                    # a new word mid-ladder: a fresh rescue; the old word
+                    # returns later. The caller sends this only for target
+                    # words (decision 17, item 26)
+                    return _with(state, step=rung, term=term)
                 # rule 3: "lam afham again, mid-ladder → next rung" (spec)
                 return _with(state, step=_next_rung(state.step, rung_order))
             raise NotImplementedError(f"stuck during {state.step.name}: open")
 
-        case LearnerStillStuck():
+        case DidNotCommunicate():
             if state.step in rung_order:
                 # rule 2: the help did not land, so climb one rung
                 return _with(state, step=_next_rung(state.step, rung_order))
-            raise NotImplementedError(f"still stuck during {state.step.name}: open")
+            if state.step is LadderStep.NOT_RESCUING:
+                # a normal turn that did not land ("أريد كتاب" to "which
+                # edition?"): a speaking problem, not an understanding one, so
+                # the ladder does not move; Khālid rephrases (item 27)
+                return state
+            raise NotImplementedError(f"missed answer during {state.step.name}: open")
 
         case LearnerAnswered():
             if state.step in rung_order:

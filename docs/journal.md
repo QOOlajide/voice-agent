@@ -23,6 +23,11 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-01 | `abb0c10` | 135 | ladder events: 11 runs |
 | 2026-12-02 | `4f6bf0e` | 142 | rung order in the config: 7 runs |
 | 2026-12-05 | `be6f64c` | 145 | transition starter, rule 8 (said nothing): 3 runs |
+| 2026-12-07 | `52d8c93` | 150 | rule 7 (after the fallback): 5 runs |
+| 2026-12-07 | `abf1d82` | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
+| 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
+| 2026-12-07 | `8ce25c6` | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
+| 2026-12-08 | `4c92ed8` | 170 | rule 6's memory: `rescue_rung`, `check_retried`: 6 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -175,6 +180,54 @@ Each entry: what happened → how it was found → what changed → the lesson.
   the uncommitted `transition` code. The change was undone by editing the
   line back instead. Lesson: `git checkout -- file` throws away every
   uncommitted change in that file, not just the last one.
+
+- **A question about inputs exposed a clash between two decisions.** The
+  rule 7 test first had 3 rows, all with the same term. The owner asked
+  whether it holds with different terms; a quick run showed the rule
+  ignores terms, and that a new word right after the fallback would be
+  dropped, against item 26 (rescue a new target word). The owner chose to
+  drop it (item 24, choice B), and 2 rows were added (a new word; no term
+  and an English answer). Failing first: with the rule removed, all rows
+  failed. Lesson: vary the inputs a rule ignores, to prove it ignores them.
+
+- **Only a different order can tell "read the list" from "add 1".**
+  Break-it check: `_next_rung` was changed to `step + 1`. Every rules-table
+  row still passed, because with the spec's order both give the same next
+  rung; only `test_next_rung_follows_the_order_given` (a swapped order)
+  failed. Lesson: when two implementations agree on the normal inputs, a
+  test needs an input where they disagree.
+- **Draft rows that went stale while waiting.** The "refuse to guess"
+  rows were drafted before rules 6, 7 and 9 were decided. By commit time,
+  rule 7 was coded (its row would have failed) and "still stuck with no
+  rescue" was decided as a real error (item 25), so both rows were
+  dropped and the test renamed from "undecided" to "not coded yet".
+
+- **A contrast row that passed before the code.** The new-word test has
+  two rows: a new word (fresh rescue) and the same word again (next rung).
+  Before the code, only the first failed; the second describes behaviour
+  that must not change, so it passing both times is the point. The owner
+  then asked why "on a rung?" was checked twice; the two `if`s were nested
+  so it is checked once (DRY), with no test change. Lesson: a refactor that
+  keeps the tests green is the tests doing their job.
+
+- **A test written for a rule the owner then overturned.** The first
+  version raised `ValueError` when "still stuck" arrived with no rescue
+  running (item 25), with a test that failed first and then passed. Before
+  committing, the owner asked whether being stuck always means a rescue.
+  Working through "أريد كتاب" to "which edition?" showed the judge's "no"
+  will happen on normal turns: a speaking problem, not a bug. The test was
+  replaced by "changes nothing" (item 27), checked against the old code
+  (it failed on the error), and the event was renamed `DidNotCommunicate`
+  so its name covers both cases. Lesson: a green test only proves the code
+  matches the rule; the rule itself still needs questioning.
+
+- **Matching our own message paid off again.** The 4 refusal rows for the
+  new fields were run before the fields existed. Pydantic already refused
+  them, as unknown fields ("extra"), so a test matching only
+  `ValidationError` would have passed for the wrong reason. Each row
+  matches our message ("only during the concept check", "must be a rung"),
+  so all failed until the validator was written. Lesson (from the rung
+  order): match the message you mean, not just the error type.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

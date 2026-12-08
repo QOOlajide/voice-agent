@@ -5,10 +5,11 @@ from pydantic import BaseModel, ValidationError
 
 from talk_engine.config import SPEC_RUNG_ORDER
 from talk_engine.ladder import (
+    DidNotCommunicate,
+    LadderEvent,
     LadderState,
     LadderStep,
     LearnerAnswered,
-    LearnerStillStuck,
     LearnerStuck,
     SaidNothing,
     transition,
@@ -143,7 +144,7 @@ def test_an_answer_loads_back_from_json() -> None:  # replay from the event log
 
 
 @pytest.mark.parametrize(
-    "event", [LearnerAnswered(), LearnerStillStuck(), SaidNothing()]
+    "event", [LearnerAnswered(), DidNotCommunicate(), SaidNothing()]
 )
 def test_events_cannot_be_changed_after_creation(event: BaseModel) -> None:
     with pytest.raises(ValidationError, match="frozen"):
@@ -166,3 +167,162 @@ RUNG_ORDER = SPEC_RUNG_ORDER  # the order the shipped config holds
 def test_saying_nothing_changes_nothing(state: LadderState) -> None:
     # rule 8: silence is not confusion (decision 14), in any state
     assert transition(state, SaidNothing(), RUNG_ORDER) == state
+
+
+@pytest.mark.parametrize(
+    ("term", "event"),
+    [
+        ("طبعة", LearnerAnswered()),
+        ("طبعة", DidNotCommunicate()),
+        ("طبعة", LearnerStuck(entry_rung=LadderStep.CUE)),
+        # a new word right after the fallback is dropped too (item 24, choice B)
+        ("طبعة", LearnerStuck(entry_rung=LadderStep.EXPLAIN, term="قلم")),
+        (None, LearnerAnswered(english_parts=("the second one",))),
+    ],
+)
+def test_any_answer_after_the_fallback_ends_the_rescue(
+    term: str | None, event: LadderEvent
+) -> None:
+    # rule 7 (decision 17, item 24): no concept check, the conversation goes on
+    state = LadderState(step=LadderStep.FALLBACK, term=term)
+    assert transition(state, event, RUNG_ORDER) == LadderState()
+
+
+S = LadderStep
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # rule 1: a rescue starts on the matcher's entry rung, with its term
+        (
+            LadderState(),
+            LearnerStuck(entry_rung=S.EXPLAIN, term="طبعة"),
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+        ),
+        (
+            LadderState(),
+            LearnerStuck(entry_rung=S.CUE),
+            LadderState(step=S.CUE),
+        ),
+        # rule 2: a missed answer climbs one rung; the other fields are kept
+        (
+            LadderState(step=S.CUE, step_down=1),
+            DidNotCommunicate(),
+            LadderState(step=S.REPEAT, step_down=1),
+        ),
+        # rule 2: after the last rung comes the fallback
+        (
+            LadderState(step=S.STARTER, term="طبعة"),
+            DidNotCommunicate(),
+            LadderState(step=S.FALLBACK, term="طبعة"),
+        ),
+        # rule 3: "lam afham again, mid-ladder → next rung" (spec), whatever
+        # entry rung the new stuck phrase carries; the term is kept
+        (
+            LadderState(step=S.REPEAT, term="طبعة"),
+            LearnerStuck(entry_rung=S.CUE),
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+        ),
+        # rule 4: an answer on a rung goes to the concept check
+        (
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+            LearnerAnswered(),
+            LadderState(step=S.CONCEPT_CHECK, term="طبعة"),
+        ),
+        # rule 5: an answer in the concept check ends the rescue
+        (
+            LadderState(step=S.CONCEPT_CHECK, term="طبعة"),
+            LearnerAnswered(),
+            LadderState(),
+        ),
+    ],
+)
+def test_transition_rules(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RUNG_ORDER) == expected
+
+
+def test_next_rung_follows_the_order_given() -> None:
+    # transition reads the order (decision 17, item 20), it does not add 1
+    swapped = (S.REPEAT, S.CUE, S.EXPLAIN, S.ENGLISH_WORD, S.STARTER)
+    new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), swapped)
+    assert new.step is S.CUE
+
+
+@pytest.mark.parametrize(
+    ("state", "event"),
+    [
+        (LadderState(), LearnerAnswered()),  # rule 9: needs the counters
+        (LadderState(step=S.CONCEPT_CHECK), DidNotCommunicate()),  # rule 6
+        (LadderState(step=S.CONCEPT_CHECK), LearnerStuck(entry_rung=S.CUE)),  # item 25
+    ],
+)
+def test_rules_not_coded_yet_refuse_to_guess(
+    state: LadderState, event: LadderEvent
+) -> None:
+    with pytest.raises(NotImplementedError, match="open"):
+        transition(state, event, RUNG_ORDER)
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        # a new word starts a fresh rescue at its entry rung (item 26)
+        (
+            LearnerStuck(entry_rung=S.EXPLAIN, term="قلم"),
+            LadderState(step=S.EXPLAIN, term="قلم"),
+        ),
+        # the same word again is "lam afham again": next rung (rule 3)
+        (
+            LearnerStuck(entry_rung=S.EXPLAIN, term="طبعة"),
+            LadderState(step=S.ENGLISH_WORD, term="طبعة"),
+        ),
+    ],
+)
+def test_a_new_word_mid_ladder_starts_a_fresh_rescue(
+    event: LearnerStuck, expected: LadderState
+) -> None:
+    state = LadderState(step=S.EXPLAIN, term="طبعة")  # rescuing طبعة, rung 3
+    assert transition(state, event, RUNG_ORDER) == expected
+
+
+def test_a_missed_answer_outside_a_rescue_changes_nothing() -> None:
+    # "أريد كتاب" to "which edition?": a speaking problem, not an
+    # understanding one, so no rescue starts (decision 17, item 27)
+    state = LadderState(step_down=1)
+    assert transition(state, DidNotCommunicate(), RUNG_ORDER) == state
+
+
+# --- rule 6's memory: the rung answered on, and "went back once" (item 22) --
+
+
+def test_a_new_state_remembers_no_rung_and_no_retry() -> None:
+    state = LadderState()
+    assert state.rescue_rung is None
+    assert state.check_retried is False
+
+
+def test_the_concept_check_can_remember_the_rung_answered_on() -> None:
+    state = LadderState(step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN)
+    assert state.rescue_rung is S.EXPLAIN
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        # the rung is only remembered while the concept check runs
+        ({"step": S.EXPLAIN, "rescue_rung": S.EXPLAIN}, "only during the concept"),
+        ({"rescue_rung": S.CUE}, "only during the concept"),
+        # it must be one of the rungs, never the fallback or calm
+        ({"step": S.CONCEPT_CHECK, "rescue_rung": S.FALLBACK}, "must be a rung"),
+        # "went back once" only means something while a rescue runs
+        ({"check_retried": True}, "only during a rescue"),
+    ],
+)
+def test_rule_6_memory_is_refused_where_it_makes_no_sense(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        LadderState.model_validate(fields)

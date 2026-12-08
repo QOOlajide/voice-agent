@@ -60,7 +60,7 @@ Research before deciding (M2 spike / M4):
 - Audio-to-visual latency; cost of generating images; how others generate
   faceless images reliably; faceless asset sources (e.g. CGTrader).
 
-### 2b. Focus on what the learner can do; the teacher lets small gaps go (parked)
+### 2b. Focus on what the learner can do; the teacher lets small gaps go (adopted for new words mid-ladder: decision 17, item 26)
 Turning every mistake into a learning moment, even a discreet one, can feel
 overwhelming, and the learner already gets feedback in the summary. Idea:
 Khālid focuses on what the learner does understand. When the learner doesn't

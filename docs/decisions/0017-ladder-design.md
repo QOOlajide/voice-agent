@@ -133,12 +133,13 @@ Research (part 4):
     - `LearnerAnswered(english_parts)`, with `used_english` derived from it:
       the learner got their
       meaning across (item 16).
-    - `LearnerStillStuck`: an answer during a rescue that did not
-      communicate; only the judge can say this, so it is unused until then.
+    - `DidNotCommunicate` (named `LearnerStillStuck` until item 27): the
+      judge's "no", an answer that did not get the meaning across, during a
+      rescue or not; only the judge can say this, so it is unused until then.
     - `SaidNothing`: `said_nothing()` is True; changes no state for now
       (decision 14).
     The same events apply in every state; the state decides what they mean.
-    **`LearnerStillStuck` and `SaidNothing` have no fields (owner's choice).**
+    **`DidNotCommunicate` and `SaidNothing` have no fields (owner's choice).**
     The state already holds the rung and the term, and the event's type is
     the whole message. Who noticed (the judge, silence timing, fillers, tone)
     is not stored: the ladder reacts the same either way (YAGNI). A field such
@@ -227,6 +228,99 @@ Research (part 4):
     - Rules 1–5 are coded but checked only by a walk-through; tests come
       next. Rule 8 is tested with real events, not mocks (Mockito, "How to
       write good tests": "Don't mock value objects").
+
+22. **A failed concept check goes back once, then lets go (rule 6, owner's
+    choice).** Spec: "Wrong answer → resume the ladder", without saying
+    where.
+    - First failed check: back to the rung the learner answered on (option
+      A), not the next one: the owner does not want learners pushed toward
+      the fallback faster. The state remembers that rung (a new field,
+      e.g. `rescue_rung`, set only during the concept check).
+    - Second failed check in the same rescue: the rescue ends without
+      giving the answer; the word "returns later" (spec) and the
+      conversation carries on. Rejected: the fallback (Khālid gives the
+      answer, a "bottom-out hint") and climbing on.
+    - Rejected: dropping back to the cue (rung 1) after a failed check
+      (an outside AI's suggestion), because it gives less help after a
+      failure.
+    - A rescue dropped this way counts as a failed rescue for step-down
+      (+1), like the fallback (owner's choice): the word was not resolved,
+      so the conversation eases. Extends the spec's "Unresolved item
+      (fallback used) → +1". Trade-off: step-down rises without the
+      learner hearing the answer.
+23. **When "explain" fails, the rescue restarts once, with a completion
+    prompt as rung 3 (owner's choice).** A completion prompt gives a
+    parallel model and leaves a slot ("Ana Yusuf. Anta ___") instead of
+    explaining in more words; the owner judges it better for learners who
+    know few words, and keeps it for intermediate learners on the second
+    pass.
+    - Still stuck on `EXPLAIN` → back to the first rung, and on the way up
+      rung 3 is the completion prompt: cue → repeat → completion → English
+      word → starter → fallback. This replaces "next rung" for `EXPLAIN` on
+      the first pass only; the restart happens once per rescue.
+    - Needs: a new `LadderStep` member for the completion prompt (added at
+      the end, so the numbers of existing steps, already in logged events,
+      do not change), a state field for "already restarted", and the
+      second-pass order in the config next to `rung_order`.
+    - Changes the spec: its rung 3 is "Explain using known words"; its
+      ladder has no restart.
+    - Not adopted: an outside AI's claim that Speechmatics has a "Melia"
+      multilingual model family (not verified); asking for the Arabic
+      before a rescue closes (conflicts with the spec's "Passive only.
+      Help is never gated on saying a phrase"; decision 18 stands).
+
+24. **After the fallback, the learner's next turn ends the rescue (rule 7,
+    owner's choice).** Spec: "| fallback | brief full explanation in
+    English | then step down |". Any answer, stuck or still stuck, goes
+    back to not rescuing with the term cleared, and counts as a failed
+    rescue (step-down +1); the conversation continues. No concept check:
+    the spec gives one only "after a successful rescue". `SaidNothing`
+    still changes nothing (rule 8). Trade-off: whether the English
+    explanation landed is not checked; the word "returns later".
+    This holds even for a new target word right after the fallback (owner's
+    choice B over item 26): "ما معنى قلم؟" ends the rescue and "قلم" returns
+    later, so the learner gets a breather after a failed rescue.
+
+25. **Two edge cases (owner's choices).**
+    - A stuck phrase during the concept check (e.g. "لم أفهم") counts as a
+      failed check: rule 6 applies (back once, then let go). Trade-off: a
+      stuck phrase about another word is treated as about this one.
+    - (Replaced by item 27.) `LearnerStillStuck` with no rescue running was
+      first to raise an error, as a bug upstream.
+
+26. **A new word mid-ladder: rescue it only if it matters (owner's choice).**
+    The owner's concern: perfectionist learners try to understand every
+    word, but the scene has a goal, and rescuing everything abuses the
+    ladder (research: hint gaming).
+    - The new word is one of the scene's target words: a fresh rescue at
+      the stuck phrase's entry rung; the old word "returns later" (spec).
+      In `transition`, a `LearnerStuck` whose term differs from the
+      state's term starts a fresh rescue.
+    - Any other word: no ladder. Khālid says "لا بأس" (optionally a
+      one-line gloss) and carries on. The caller decides this (it knows the
+      target words, through `resolve_term`) and sends no `LearnerStuck`.
+      This adopts idea 2b (`docs/ideas.md`).
+    - The overall brake stays item 5 (3 rescues in 5 turns → step-down +1);
+      a hard limit per scene waits for real sessions.
+    - Trade-off: a learner may leave without understanding a minor word,
+      on purpose: the goal comes first.
+
+27. **The judge's "no" outside a rescue changes nothing; the event is
+    renamed `DidNotCommunicate` (owner's choice, replacing item 25's
+    error).** The owner pointed out that a normal turn can fail without the
+    learner being stuck: "أريد كتاب" to "which edition?" shows the question
+    was understood but the answer did not land. That is a speaking problem,
+    not an understanding one, and the ladder exists for understanding.
+    - During a rescue: the help did not land, climb one rung (rule 2).
+    - Outside a rescue: the ladder does not move; Khālid rephrases or
+      narrows the question (step-down's job, e.g. "الأولى أم الثانية؟"), in
+      the spirit of not over-teaching.
+    - For the counters (later): it is **not a success**, so it resets
+      `successes_in_a_row`, keeping step-down from easing too early.
+    - Renamed from `LearnerStillStuck`, because "still stuck" read as
+      "only during a rescue" and hid the second case.
+    - Trade-off: the ladder does not record a missed normal turn as a
+      state change; only the counters will see it.
 
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
