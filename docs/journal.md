@@ -27,6 +27,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-07 | `abf1d82` | 161 | tests for rules 1–5, the order, rules not coded yet: 11 runs |
 | 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
 | 2026-12-07 | `8ce25c6` | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
+| 2026-12-08 | (this commit) | 170 | rule 6's memory: `rescue_rung`, `check_retried`: 6 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -219,6 +220,14 @@ Each entry: what happened → how it was found → what changed → the lesson.
   (it failed on the error), and the event was renamed `DidNotCommunicate`
   so its name covers both cases. Lesson: a green test only proves the code
   matches the rule; the rule itself still needs questioning.
+
+- **Matching our own message paid off again.** The 4 refusal rows for the
+  new fields were run before the fields existed. Pydantic already refused
+  them, as unknown fields ("extra"), so a test matching only
+  `ValidationError` would have passed for the wrong reason. Each row
+  matches our message ("only during the concept check", "must be a rung"),
+  so all failed until the validator was written. Lesson (from the rung
+  order): match the message you mean, not just the error type.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

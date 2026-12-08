@@ -38,11 +38,27 @@ class LadderState(BaseModel):
     recent_rescues: tuple[bool, ...] = ()  # recent turns: was each one a rescue?
     successes_in_a_row: int = Field(default=0, ge=0)
     failures_at_max: int = Field(default=0, ge=0)  # failed rescues in a row at 2
+    # rule 6 (decision 17, item 22): during the concept check, the rung the
+    # learner answered on, to go back to once (a "history state"); and whether
+    # that one go-back has been used in this rescue
+    rescue_rung: LadderStep | None = None
+    check_retried: bool = False
 
     @model_validator(mode="after")
     def _no_term_outside_a_rescue(self) -> Self:
         if self.step is LadderStep.NOT_RESCUING and self.term is not None:
             raise ValueError("a term is only kept during a rescue")
+        return self
+
+    @model_validator(mode="after")
+    def _rule_6_memory_fits_the_step(self) -> Self:
+        if self.rescue_rung is not None:
+            if self.step is not LadderStep.CONCEPT_CHECK:
+                raise ValueError("rescue_rung is kept only during the concept check")
+            if not LadderStep.CUE <= self.rescue_rung <= LadderStep.STARTER:
+                raise ValueError("rescue_rung must be a rung (1-5)")
+        if self.check_retried and self.step is LadderStep.NOT_RESCUING:
+            raise ValueError("check_retried is kept only during a rescue")
         return self
 
 

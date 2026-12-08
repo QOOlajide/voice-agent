@@ -293,3 +293,36 @@ def test_a_missed_answer_outside_a_rescue_changes_nothing() -> None:
     # understanding one, so no rescue starts (decision 17, item 27)
     state = LadderState(step_down=1)
     assert transition(state, DidNotCommunicate(), RUNG_ORDER) == state
+
+
+# --- rule 6's memory: the rung answered on, and "went back once" (item 22) --
+
+
+def test_a_new_state_remembers_no_rung_and_no_retry() -> None:
+    state = LadderState()
+    assert state.rescue_rung is None
+    assert state.check_retried is False
+
+
+def test_the_concept_check_can_remember_the_rung_answered_on() -> None:
+    state = LadderState(step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN)
+    assert state.rescue_rung is S.EXPLAIN
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        # the rung is only remembered while the concept check runs
+        ({"step": S.EXPLAIN, "rescue_rung": S.EXPLAIN}, "only during the concept"),
+        ({"rescue_rung": S.CUE}, "only during the concept"),
+        # it must be one of the rungs, never the fallback or calm
+        ({"step": S.CONCEPT_CHECK, "rescue_rung": S.FALLBACK}, "must be a rung"),
+        # "went back once" only means something while a rescue runs
+        ({"check_retried": True}, "only during a rescue"),
+    ],
+)
+def test_rule_6_memory_is_refused_where_it_makes_no_sense(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        LadderState.model_validate(fields)
