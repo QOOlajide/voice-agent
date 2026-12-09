@@ -161,7 +161,12 @@ RUNG_ORDER = SPEC_RUNG_ORDER  # the order the shipped config holds
     [
         LadderState(),  # not rescuing
         LadderState(step=LadderStep.EXPLAIN, term="طبعة"),  # mid-rescue
-        LadderState(step=LadderStep.CONCEPT_CHECK, term="طبعة", step_down=2),
+        LadderState(
+            step=LadderStep.CONCEPT_CHECK,
+            term="طبعة",
+            step_down=2,
+            rescue_rung=LadderStep.EXPLAIN,
+        ),
     ],
 )
 def test_saying_nothing_changes_nothing(state: LadderState) -> None:
@@ -224,15 +229,16 @@ S = LadderStep
             LearnerStuck(entry_rung=S.CUE),
             LadderState(step=S.EXPLAIN, term="طبعة"),
         ),
-        # rule 4: an answer on a rung goes to the concept check
+        # rule 4: an answer on a rung goes to the concept check, remembering
+        # the rung for rule 6
         (
             LadderState(step=S.EXPLAIN, term="طبعة"),
             LearnerAnswered(),
-            LadderState(step=S.CONCEPT_CHECK, term="طبعة"),
+            LadderState(step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN),
         ),
         # rule 5: an answer in the concept check ends the rescue
         (
-            LadderState(step=S.CONCEPT_CHECK, term="طبعة"),
+            LadderState(step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN),
             LearnerAnswered(),
             LadderState(),
         ),
@@ -255,8 +261,6 @@ def test_next_rung_follows_the_order_given() -> None:
     ("state", "event"),
     [
         (LadderState(), LearnerAnswered()),  # rule 9: needs the counters
-        (LadderState(step=S.CONCEPT_CHECK), DidNotCommunicate()),  # rule 6
-        (LadderState(step=S.CONCEPT_CHECK), LearnerStuck(entry_rung=S.CUE)),  # item 25
     ],
 )
 def test_rules_not_coded_yet_refuse_to_guess(
@@ -326,3 +330,67 @@ def test_rule_6_memory_is_refused_where_it_makes_no_sense(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         LadderState.model_validate(fields)
+
+
+# --- rule 6: a failed concept check goes back once, then lets go (item 22) --
+
+CHECK = LadderState(step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN)
+CHECK_AGAIN = LadderState(
+    step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN, check_retried=True
+)
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # first failure: back to the rung answered on, once
+        (
+            CHECK,
+            DidNotCommunicate(),
+            LadderState(step=S.EXPLAIN, term="طبعة", check_retried=True),
+        ),
+        # a stuck phrase in the check is a failed check too (item 25)
+        (
+            CHECK,
+            LearnerStuck(entry_rung=S.CUE),
+            LadderState(step=S.EXPLAIN, term="طبعة", check_retried=True),
+        ),
+        # second failure: the rescue ends; the word returns later
+        (CHECK_AGAIN, DidNotCommunicate(), LadderState()),
+        (CHECK_AGAIN, LearnerStuck(entry_rung=S.CUE), LadderState()),
+        # passing the check the second time ends the rescue cleanly
+        (CHECK_AGAIN, LearnerAnswered(), LadderState()),
+    ],
+)
+def test_a_failed_concept_check_goes_back_once(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RUNG_ORDER) == expected
+
+
+def test_the_concept_check_needs_the_rung_to_go_back_to() -> None:
+    with pytest.raises(ValidationError, match="needs rescue_rung"):
+        LadderState(step=S.CONCEPT_CHECK, term="طبعة")
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # the fallback after a go-back: ending must clear "retried"
+        (
+            LadderState(step=S.FALLBACK, term="طبعة", check_retried=True),
+            LearnerAnswered(),
+            LadderState(),
+        ),
+        # a new word starts a fresh rescue: its go-back is unused
+        (
+            LadderState(step=S.ENGLISH_WORD, term="طبعة", check_retried=True),
+            LearnerStuck(entry_rung=S.EXPLAIN, term="قلم"),
+            LadderState(step=S.EXPLAIN, term="قلم"),
+        ),
+    ],
+)
+def test_a_new_or_ended_rescue_forgets_the_go_back(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RUNG_ORDER) == expected
