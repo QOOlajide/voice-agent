@@ -28,7 +28,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
 | 2026-12-07 | `8ce25c6` | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
 | 2026-12-08 | `4c92ed8` | 170 | rule 6's memory: `rescue_rung`, `check_retried`: 6 runs |
-| 2026-12-09 | (this commit) | 176 | rule 6: a failed concept check goes back once: 6 runs net |
+| 2026-12-09 | `b79cbec` | 176 | rule 6: a failed concept check goes back once: 6 runs net |
 
 ## Tests that were wrong, or caught something
 
