@@ -28,6 +28,8 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-07 | `6e5ca0c` | 163 | a new word mid-ladder starts a fresh rescue: 2 runs |
 | 2026-12-07 | `8ce25c6` | 164 | a missed answer outside a rescue changes nothing; event renamed: 1 run |
 | 2026-12-08 | `4c92ed8` | 170 | rule 6's memory: `rescue_rung`, `check_retried`: 6 runs |
+| 2026-12-09 | `b79cbec` | 176 | rule 6: a failed concept check goes back once: 6 runs net |
+| 2026-12-11 | `48698fd` | 183 | the restart (`restarted`, `_climb`): 7 runs; 1 row changed |
 
 ## Tests that were wrong, or caught something
 
@@ -228,6 +230,34 @@ Each entry: what happened → how it was found → what changed → the lesson.
   matches our message ("only during the concept check", "must be a rung"),
   so all failed until the validator was written. Lesson (from the rung
   order): match the message you mean, not just the error type.
+
+- **A new field exposed a bug in finished rules.** Adding `check_retried`
+  raised a question: can a rescue end while it is `True`? Yes (go back
+  once, climb to the fallback, answer). Rules 5 and 7 each wrote their own
+  "end the rescue" and cleared only `step` and `term`, so the leftover
+  flag made the calm state invalid. Two rows reproduced it (the fallback
+  after a go-back; a new word after a go-back) and failed before the fix:
+  one `_end_rescue` helper that every ending now uses. Lesson: when a state
+  gains a field, check every place that resets the state.
+- **Existing tests changed because a rule got stricter.** Making the
+  concept check require `rescue_rung` (both directions) meant updating the
+  4 existing test states that build a concept check; the two "not coded
+  yet" rows for rule 6 were removed now that it is coded (rule 9's row
+  stays). The owner asked how a True/False can test "once": the assertion
+  compares the whole state, so `check_retried` flipping from False to True
+  (and back to calm on the second failure) is what is checked.
+
+- **A collection error is not proof of a rule.** The restart tests were run
+  before the code: the whole file failed to load ("Extra inputs are not
+  permitted"), because the rows build states with `restarted` at import
+  time. That only proved the field was missing. A break-it check (field
+  present, restart switched off in `_climb`) failed 3 rows: the two
+  restart rows and the changed "same word again" row. Lesson: a failure
+  before the code must fail for the reason the test is about.
+- **An existing row changed with the rule.** "The same word again" on
+  `EXPLAIN` expected `ENGLISH_WORD`; under the restart (item 23) that
+  climb goes back to `CUE` with `restarted=True`, so the row was updated
+  (decision 17, item 29).
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

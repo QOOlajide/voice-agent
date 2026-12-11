@@ -322,6 +322,59 @@ Research (part 4):
     - Trade-off: the ladder does not record a missed normal turn as a
       state change; only the counters will see it.
 
+28. **How the restart's completion prompt is stored: option B, no new step
+    (owner's choice; changes item 23's "Needs").** The learner's help is
+    exactly as item 23 says; only the code's way of recording it changed.
+    - **What "completion prompt" means:** a kind of help Khālid gives, not
+      an outcome. Short for *sentence completion*: Khālid says a model
+      sentence and leaves a gap for the learner to fill, e.g. holding two
+      books: "هذه الطبعة الأولى… وهذه الطبعة ___؟" → "الثانية!". The judge,
+      separately, decides whether the learner's reply communicated.
+    - **How it is stored:** there is **no** `COMPLETION` step. On the
+      restart, rung 3 is still `step=EXPLAIN`, and a new state field
+      `restarted` tells them apart:
+      - `step=EXPLAIN, restarted=False` → Khālid **explains** the word
+        using known words (the spec's rung 3).
+      - `step=EXPLAIN, restarted=True` → Khālid gives a **completion
+        prompt** (the second pass, item 23).
+      Anyone reading a state, a log or a replay must read both fields to
+      know what rung 3 did.
+    - Rejected: option A, a new `LadderStep` member with a second rung
+      order in the config. Clearer to read, but every rule would have to
+      handle the new step (a missed case does the wrong thing), and the
+      strict rung-order check would need a second order.
+    - What would change it: giving beginners the completion prompt on
+      their first pass; then a real step (option A) is worth it.
+
+29. **How the restart is coded (items 23 and 28).**
+    - **One helper, `_climb(state, rung_order)`**, replaces the two "next
+      rung" calls in rule 2 (`DidNotCommunicate` on a rung) and rule 3
+      (stuck again on the same word, or no word). If the learner is on
+      `EXPLAIN` and `restarted` is False, it goes back to the first rung
+      and sets `restarted=True`; otherwise it climbs one rung as before.
+      Trade-off: one more function to read, but the restart rule lives in
+      one place, so the two climbing rules cannot disagree (DRY).
+    - **"The first rung" is `rung_order[0]`**, read from the config, not a
+      fixed `CUE`, so it follows the config's order like every other climb
+      (item 20). Trade-off: none today (the order is strict).
+    - **What `restarted` means (state field):** True on the second pass,
+      where rung 3 (`step=EXPLAIN`) is a completion prompt; False on the
+      first pass, where rung 3 is an explanation (item 28). The state's
+      check refuses `restarted=True` with no rescue running.
+    - **When it is cleared:** whenever a rescue ends (`_end_rescue`, used by
+      rules 5, 6 and 7) and when a new word starts a fresh rescue. Each
+      word gets its own one restart. It is **not** cleared by rule 6's
+      go-back, so a rescue never restarts twice.
+    - **Defaults that follow from the plan (owner may change):**
+      - A rescue that starts on the cue ("لم أفهم") also restarts when
+        its first explanation fails: cue → repeat → explain → cue → repeat
+        → completion prompt, six rungs before the English word.
+      - If rule 6 goes back to `EXPLAIN` before any restart, and that
+        explanation fails, it restarts too.
+    - **A changed test:** "the same word again" on `EXPLAIN` used to expect
+      `ENGLISH_WORD`; on explain's first pass that climb is now the
+      restart, so it expects `CUE` with `restarted=True`.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X

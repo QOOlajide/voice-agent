@@ -43,6 +43,10 @@ class LadderState(BaseModel):
     # that one go-back has been used in this rescue
     rescue_rung: LadderStep | None = None
     check_retried: bool = False
+    # the restart (decision 17, items 23 and 28): True on the second pass,
+    # where rung 3 (still step=EXPLAIN) means a completion prompt instead of
+    # an explanation. Read step AND restarted to know what rung 3 does.
+    restarted: bool = False
 
     @model_validator(mode="after")
     def _no_term_outside_a_rescue(self) -> Self:
@@ -57,8 +61,12 @@ class LadderState(BaseModel):
                 raise ValueError("rescue_rung is kept only during the concept check")
             if not LadderStep.CUE <= self.rescue_rung <= LadderStep.STARTER:
                 raise ValueError("rescue_rung must be a rung (1-5)")
+        elif self.step is LadderStep.CONCEPT_CHECK:
+            raise ValueError("the concept check needs rescue_rung to go back to")
         if self.check_retried and self.step is LadderStep.NOT_RESCUING:
             raise ValueError("check_retried is kept only during a rescue")
+        if self.restarted and self.step is LadderStep.NOT_RESCUING:
+            raise ValueError("restarted is kept only during a rescue")
         return self
 
 
@@ -127,7 +135,7 @@ def transition(
         ):
             # rule 7: after the English explanation, any answer ends the
             # rescue and the conversation continues (decision 17, item 24)
-            return _with(state, step=LadderStep.NOT_RESCUING, term=None)
+            return _end_rescue(state)
 
         case LearnerStuck(entry_rung=rung, term=term):
             if state.step is LadderStep.NOT_RESCUING:
@@ -137,30 +145,71 @@ def transition(
                     # a new word mid-ladder: a fresh rescue; the old word
                     # returns later. The caller sends this only for target
                     # words (decision 17, item 26)
-                    return _with(state, step=rung, term=term)
+                    return _with(
+                        state,
+                        step=rung,
+                        term=term,
+                        check_retried=False,
+                        restarted=False,
+                    )
                 # rule 3: "lam afham again, mid-ladder → next rung" (spec)
-                return _with(state, step=_next_rung(state.step, rung_order))
+                return _climb(state, rung_order)
+            if state.step is LadderStep.CONCEPT_CHECK:
+                # a stuck phrase in the check is a failed check (item 25)
+                return _failed_check(state)
             raise NotImplementedError(f"stuck during {state.step.name}: open")
 
         case DidNotCommunicate():
             if state.step in rung_order:
                 # rule 2: the help did not land, so climb one rung
-                return _with(state, step=_next_rung(state.step, rung_order))
+                return _climb(state, rung_order)
             if state.step is LadderStep.NOT_RESCUING:
                 # a normal turn that did not land ("أريد كتاب" to "which
                 # edition?"): a speaking problem, not an understanding one, so
                 # the ladder does not move; Khālid rephrases (item 27)
                 return state
-            raise NotImplementedError(f"missed answer during {state.step.name}: open")
+            # the concept check is the only state left (rule 7 took the fallback)
+            return _failed_check(state)
 
         case LearnerAnswered():
             if state.step in rung_order:
                 # rule 4: "Stop the moment the learner succeeds" (spec)
-                return _with(state, step=LadderStep.CONCEPT_CHECK)
+                return _with(
+                    state, step=LadderStep.CONCEPT_CHECK, rescue_rung=state.step
+                )
             if state.step is LadderStep.CONCEPT_CHECK:
                 # rule 5: the meaning landed, so the rescue is over
-                return _with(state, step=LadderStep.NOT_RESCUING, term=None)
+                return _end_rescue(state)
             raise NotImplementedError(f"answered during {state.step.name}: open")
+
+
+def _failed_check(state: LadderState) -> LadderState:
+    """Rule 6 (decision 17, item 22): the first failed concept check goes back
+    to the rung the learner answered on; the second lets the rescue go."""
+    if state.check_retried:
+        return _end_rescue(state)
+    return _with(state, step=state.rescue_rung, rescue_rung=None, check_retried=True)
+
+
+def _end_rescue(state: LadderState) -> LadderState:
+    """Back to normal conversation: the rescue's own memory is cleared."""
+    return _with(
+        state,
+        step=LadderStep.NOT_RESCUING,
+        term=None,
+        rescue_rung=None,
+        check_retried=False,
+        restarted=False,
+    )
+
+
+def _climb(state: LadderState, rung_order: tuple[LadderStep, ...]) -> LadderState:
+    """One rung up, except the first failed explanation restarts the ladder at
+    its first rung, so rung 3 comes round again as a completion prompt
+    (decision 17, items 23 and 28). Rules 2 and 3 both climb through here."""
+    if state.step is LadderStep.EXPLAIN and not state.restarted:
+        return _with(state, step=rung_order[0], restarted=True)
+    return _with(state, step=_next_rung(state.step, rung_order))
 
 
 def _next_rung(step: LadderStep, rung_order: tuple[LadderStep, ...]) -> LadderStep:
