@@ -30,7 +30,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-08 | `4c92ed8` | 170 | rule 6's memory: `rescue_rung`, `check_retried`: 6 runs |
 | 2026-12-09 | `b79cbec` | 176 | rule 6: a failed concept check goes back once: 6 runs net |
 | 2026-12-11 | `48698fd` | 183 | the restart (`restarted`, `_climb`): 7 runs; 1 row changed |
-| 2026-12-11 | (this commit) | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
+| 2026-12-11 | `86376e0` | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
 
 ## Tests that were wrong, or caught something
 
