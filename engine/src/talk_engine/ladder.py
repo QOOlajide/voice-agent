@@ -5,9 +5,9 @@ comes next.
 """
 
 from enum import IntEnum
-from typing import Self
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class LadderStep(IntEnum):
@@ -21,6 +21,41 @@ class LadderStep(IntEnum):
     STARTER = 5  # rung 5: response starter, "Qul: ..."
     FALLBACK = 6  # brief full explanation in English
     CONCEPT_CHECK = 7  # one question proving the meaning landed
+
+
+# --- The ladder's rules from engine.config.json (decision 17, items 20, 30) --
+
+# The spec's rung order; the only one allowed for now (decision 17, item 20).
+SPEC_RUNG_ORDER = (
+    LadderStep.CUE,
+    LadderStep.REPEAT,
+    LadderStep.EXPLAIN,
+    LadderStep.ENGLISH_WORD,
+    LadderStep.STARTER,
+)
+
+
+class LadderRules(BaseModel):
+    """The ladder's rules from the config (decision 17, item 20)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    rung_order: tuple[LadderStep, ...]
+    # step-down eases (−1) after this many successes in a row (item 6)
+    successes_to_ease: int = Field(ge=1)
+
+    @field_validator("rung_order", mode="before")
+    @classmethod
+    def _must_be_the_spec_order(cls, names: Any) -> tuple[LadderStep, ...]:
+        # The config names the rungs ("cue"); only the spec's order is accepted
+        # until a different order is tested on purpose.
+        expected = [step.name.lower() for step in SPEC_RUNG_ORDER]
+        if names != expected:
+            raise ValueError(
+                f"rung_order must be the spec order {expected} for now "
+                f"(decision 17, item 20), got {names!r}"
+            )
+        return SPEC_RUNG_ORDER
 
 
 class LadderState(BaseModel):
@@ -122,10 +157,11 @@ LadderEvent = LearnerStuck | LearnerAnswered | DidNotCommunicate | SaidNothing
 
 
 def transition(
-    state: LadderState, event: LadderEvent, rung_order: tuple[LadderStep, ...]
+    state: LadderState, event: LadderEvent, rules: LadderRules
 ) -> LadderState:
     """Return the ladder's new state after one learner turn. Pure: the old
     state is never changed, and nothing outside is read or written."""
+    rung_order = rules.rung_order
     match event:
         case SaidNothing():
             return state  # rule 8: silence is not confusion (decision 14)

@@ -7,11 +7,11 @@ clear error instead of misbehaving mid-conversation.
 import re
 import unicodedata
 from pathlib import Path
-from typing import Any, Literal, Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from talk_engine.ladder import LadderStep
+from talk_engine.ladder import LadderRules
 from talk_engine.normalize import normalize
 
 # What the engine does when a stuck phrase matches.
@@ -19,15 +19,6 @@ Action = Literal["ladder", "repeat", "rescue_term", "rescue_last_line", "confirm
 
 # Regex syntax that contains letters: named-group openers and escapes.
 _REGEX_SYNTAX = re.compile(r"\(\?P<\w+>|\\.")
-
-# The spec's rung order; the only one allowed for now (decision 17, item 20).
-SPEC_RUNG_ORDER = (
-    LadderStep.CUE,
-    LadderStep.REPEAT,
-    LadderStep.EXPLAIN,
-    LadderStep.ENGLISH_WORD,
-    LadderStep.STARTER,
-)
 
 # Actions that need to know which term the learner asked about.
 _TERM_ACTIONS = {"rescue_term", "confirm"}
@@ -94,27 +85,6 @@ class StuckPhrase(BaseModel):
                         f"{self.id}: every pattern needs a (?P<missed_term>...) group"
                     )
         return self
-
-
-class LadderRules(BaseModel):
-    """The ladder's rules from the config (decision 17, item 20)."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    rung_order: tuple[LadderStep, ...]
-
-    @field_validator("rung_order", mode="before")
-    @classmethod
-    def _must_be_the_spec_order(cls, names: Any) -> tuple[LadderStep, ...]:
-        # The config names the rungs ("cue"); only the spec's order is accepted
-        # until a different order is tested on purpose.
-        expected = [step.name.lower() for step in SPEC_RUNG_ORDER]
-        if names != expected:
-            raise ValueError(
-                f"rung_order must be the spec order {expected} for now "
-                f"(decision 17, item 20), got {names!r}"
-            )
-        return SPEC_RUNG_ORDER
 
 
 class EngineConfig(BaseModel):

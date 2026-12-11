@@ -217,3 +217,36 @@ Research so far:
 Needs before trying it: logged rescues (which rung ended each rescue), enough
 learners, and a clear outcome to optimise.
 
+## 8. Step-down as a signal of level mismatch (idea, to measure)
+
+The owner's point (2026-12-11): step-down measures two things. Inside a
+scene it says the learner is struggling right now; across many scenes it
+can mean **our** level is wrong: the starting level from onboarding is too
+high, the seed's words are too hard, or Khālid's lines are above the
+learner even after the level check (engine ②, `check_line`).
+
+- Log every step-down change as an event (the event log is planned,
+  decision 17, item 9).
+- Measure, e.g. turns spent at step-down 1–2 per scene, or step-down
+  rising in a scene's first few turns. High for many learners in one seed:
+  the seed is too hard. High for one learner in every scene: their starting
+  level is wrong.
+- Feed it back into the learner's level (decision 16, item 10: level is
+  refined "from how they actually speak in scenes"; the spec does not yet
+  do this). Simple version: start the next scene at the step-down the
+  learner ended the last one on.
+- Step-down is never held against the learner: it is used to pick a
+  better starting level, not to grade.
+
+## 9. Shrink the goal before simplifying the language (idea, later)
+
+The owner's idea (2026-12-11): today's order (decision 17, item 7) is
+simpler language first (step-down 1, then 2), and only then a smaller goal
+(required steps only), then a gentle end. Reversing part of it, shrinking
+the goal first, may protect confidence: the learner finishes a smaller goal
+in near-normal Arabic and feels capable, instead of meeting yes/no
+questions on a goal that still looks large, which may feel like "this
+isn't for me" and hurt retention. Not changed now (the ladder is nearly
+finished); to test once real sessions exist, e.g. by comparing retention
+or scene completion between the two orders.
+

@@ -80,6 +80,7 @@
       "explain",
       "english_word",
       "starter"
-    ]
+    ],
+    "successes_to_ease": 2
   }
 }

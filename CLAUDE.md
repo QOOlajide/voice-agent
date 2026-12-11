@@ -64,7 +64,10 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
   (decision 17, item 21): rules 1–5, 7, 8, the new word (item 26) and
   a missed answer outside a rescue (item 27) and rule 6 (item 22) coded
   and tested; the restart (items 23, 28, 29: no new step, a `restarted`
-  field, `_climb`) coded and tested (183 test runs). Next slice: counters + rule 9. See `docs/handoff.md` for open decisions.
+  field, `_climb`) coded and tested. Counters slice 1a: `LadderRules` moved
+  into `ladder.py`, `successes_to_ease` in the config (186 test runs;
+  `docs/talking-points/`). Next: counters 1b (successes, step-down ±1, rule 9).
+  The owner wants to revisit `successes_to_ease`. See `docs/handoff.md` for open decisions.
 - Open:
   - The seed (decision 16): bookshop or the mosque scene.
   - Stuck-phrase edge cases E1–E4 and E6 (decision 14).

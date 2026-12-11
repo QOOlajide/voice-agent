@@ -3,10 +3,10 @@
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from talk_engine.config import SPEC_RUNG_ORDER
 from talk_engine.ladder import (
     DidNotCommunicate,
     LadderEvent,
+    LadderRules,
     LadderState,
     LadderStep,
     LearnerAnswered,
@@ -153,7 +153,13 @@ def test_events_cannot_be_changed_after_creation(event: BaseModel) -> None:
 
 # --- transition (decision 17, item 9) ---------------------------------------
 
-RUNG_ORDER = SPEC_RUNG_ORDER  # the order the shipped config holds
+# the rules as the shipped config holds them (decision 17, items 20, 30)
+RULES = LadderRules.model_validate(
+    {
+        "rung_order": ["cue", "repeat", "explain", "english_word", "starter"],
+        "successes_to_ease": 2,
+    }
+)
 
 
 @pytest.mark.parametrize(
@@ -171,7 +177,7 @@ RUNG_ORDER = SPEC_RUNG_ORDER  # the order the shipped config holds
 )
 def test_saying_nothing_changes_nothing(state: LadderState) -> None:
     # rule 8: silence is not confusion (decision 14), in any state
-    assert transition(state, SaidNothing(), RUNG_ORDER) == state
+    assert transition(state, SaidNothing(), RULES) == state
 
 
 @pytest.mark.parametrize(
@@ -190,7 +196,7 @@ def test_any_answer_after_the_fallback_ends_the_rescue(
 ) -> None:
     # rule 7 (decision 17, item 24): no concept check, the conversation goes on
     state = LadderState(step=LadderStep.FALLBACK, term=term)
-    assert transition(state, event, RUNG_ORDER) == LadderState()
+    assert transition(state, event, RULES) == LadderState()
 
 
 S = LadderStep
@@ -247,13 +253,16 @@ S = LadderStep
 def test_transition_rules(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
-    assert transition(state, event, RUNG_ORDER) == expected
+    assert transition(state, event, RULES) == expected
 
 
 def test_next_rung_follows_the_order_given() -> None:
     # transition reads the order (decision 17, item 20), it does not add 1
     swapped = (S.REPEAT, S.CUE, S.EXPLAIN, S.ENGLISH_WORD, S.STARTER)
-    new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), swapped)
+    # model_construct skips the config's "spec order only" check on purpose:
+    # transition itself must follow whatever order it is given
+    rules = LadderRules.model_construct(rung_order=swapped, successes_to_ease=2)
+    new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), rules)
     assert new.step is S.CUE
 
 
@@ -267,7 +276,7 @@ def test_rules_not_coded_yet_refuse_to_guess(
     state: LadderState, event: LadderEvent
 ) -> None:
     with pytest.raises(NotImplementedError, match="open"):
-        transition(state, event, RUNG_ORDER)
+        transition(state, event, RULES)
 
 
 @pytest.mark.parametrize(
@@ -290,14 +299,14 @@ def test_a_new_word_mid_ladder_starts_a_fresh_rescue(
     event: LearnerStuck, expected: LadderState
 ) -> None:
     state = LadderState(step=S.EXPLAIN, term="طبعة")  # rescuing طبعة, rung 3
-    assert transition(state, event, RUNG_ORDER) == expected
+    assert transition(state, event, RULES) == expected
 
 
 def test_a_missed_answer_outside_a_rescue_changes_nothing() -> None:
     # "أريد كتاب" to "which edition?": a speaking problem, not an
     # understanding one, so no rescue starts (decision 17, item 27)
     state = LadderState(step_down=1)
-    assert transition(state, DidNotCommunicate(), RUNG_ORDER) == state
+    assert transition(state, DidNotCommunicate(), RULES) == state
 
 
 # --- rule 6's memory: the rung answered on, and "went back once" (item 22) --
@@ -366,7 +375,7 @@ CHECK_AGAIN = LadderState(
 def test_a_failed_concept_check_goes_back_once(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
-    assert transition(state, event, RUNG_ORDER) == expected
+    assert transition(state, event, RULES) == expected
 
 
 def test_the_concept_check_needs_the_rung_to_go_back_to() -> None:
@@ -394,7 +403,7 @@ def test_the_concept_check_needs_the_rung_to_go_back_to() -> None:
 def test_a_new_or_ended_rescue_forgets_the_go_back(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
-    assert transition(state, event, RUNG_ORDER) == expected
+    assert transition(state, event, RULES) == expected
 
 
 # --- the restart: explain fails once → back to the cue, rung 3 becomes the
@@ -433,7 +442,7 @@ def test_a_new_or_ended_rescue_forgets_the_go_back(
 def test_a_failed_explanation_restarts_the_ladder_once(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
-    assert transition(state, event, RUNG_ORDER) == expected
+    assert transition(state, event, RULES) == expected
 
 
 @pytest.mark.parametrize(
@@ -458,7 +467,7 @@ def test_a_failed_explanation_restarts_the_ladder_once(
 def test_a_new_or_ended_rescue_forgets_the_restart(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
-    assert transition(state, event, RUNG_ORDER) == expected
+    assert transition(state, event, RULES) == expected
 
 
 def test_restarted_is_refused_outside_a_rescue() -> None:

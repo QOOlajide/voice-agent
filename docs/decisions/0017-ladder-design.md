@@ -375,6 +375,23 @@ Research (part 4):
       `ENGLISH_WORD`; on explain's first pass that climb is now the
       restart, so it expects `CUE` with `restarted=True`.
 
+30. **What counts for "successes in a row" (owner's choices).**
+    The row decides when step-down eases again (item 6: −1 after 2
+    successes in a row, to avoid the rubber-band effect).
+    - A rescue counts **once**, when the concept check is passed, not also
+      for the answer on the rung; otherwise one rescue alone would ease
+      step-down.
+    - A normal answer that communicates counts (rule 9, item 12). An
+      answer that used English counts as neither (item 18).
+    - The row is broken (back to 0) by a missed answer (item 27), a failed
+      rescue, and a stuck phrase: someone who just said "لم أفهم" is not
+      coping yet.
+    - Thresholds go in the config now ("ladder" section, next to
+      `rung_order`), so tuning needs no code change.
+    - Step-down is also a signal that the level may be wrong: logged as
+      `docs/ideas.md` 8. Shrinking the goal before simplifying the
+      language: `docs/ideas.md` 9.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
