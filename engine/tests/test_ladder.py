@@ -278,10 +278,11 @@ def test_rules_not_coded_yet_refuse_to_guess(
             LearnerStuck(entry_rung=S.EXPLAIN, term="قلم"),
             LadderState(step=S.EXPLAIN, term="قلم"),
         ),
-        # the same word again is "lam afham again": next rung (rule 3)
+        # the same word again is "lam afham again" (rule 3); on explain's first
+        # pass that climb is the restart (item 23)
         (
             LearnerStuck(entry_rung=S.EXPLAIN, term="طبعة"),
-            LadderState(step=S.ENGLISH_WORD, term="طبعة"),
+            LadderState(step=S.CUE, term="طبعة", restarted=True),
         ),
     ],
 )
@@ -394,3 +395,72 @@ def test_a_new_or_ended_rescue_forgets_the_go_back(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
     assert transition(state, event, RUNG_ORDER) == expected
+
+
+# --- the restart: explain fails once → back to the cue, rung 3 becomes the
+# completion prompt on the second pass (decision 17, items 23 and 28) -------
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # explain fails on the first pass: back to the first rung, restarted
+        (
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+            DidNotCommunicate(),
+            LadderState(step=S.CUE, term="طبعة", restarted=True),
+        ),
+        # "لم أفهم" on explain is the same failure (rule 3)
+        (
+            LadderState(step=S.EXPLAIN, term="طبعة"),
+            LearnerStuck(entry_rung=S.CUE),
+            LadderState(step=S.CUE, term="طبعة", restarted=True),
+        ),
+        # the second pass climbs normally and keeps the flag
+        (
+            LadderState(step=S.REPEAT, term="طبعة", restarted=True),
+            DidNotCommunicate(),
+            LadderState(step=S.EXPLAIN, term="طبعة", restarted=True),
+        ),
+        # the completion prompt fails: normal climb, no second restart
+        (
+            LadderState(step=S.EXPLAIN, term="طبعة", restarted=True),
+            DidNotCommunicate(),
+            LadderState(step=S.ENGLISH_WORD, term="طبعة", restarted=True),
+        ),
+    ],
+)
+def test_a_failed_explanation_restarts_the_ladder_once(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RUNG_ORDER) == expected
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # the rescue ends: the restart is forgotten with it
+        (
+            LadderState(
+                step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN, restarted=True
+            ),
+            LearnerAnswered(),
+            LadderState(),
+        ),
+        # a new word gets its own restart
+        (
+            LadderState(step=S.ENGLISH_WORD, term="طبعة", restarted=True),
+            LearnerStuck(entry_rung=S.EXPLAIN, term="قلم"),
+            LadderState(step=S.EXPLAIN, term="قلم"),
+        ),
+    ],
+)
+def test_a_new_or_ended_rescue_forgets_the_restart(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RUNG_ORDER) == expected
+
+
+def test_restarted_is_refused_outside_a_rescue() -> None:
+    with pytest.raises(ValidationError, match="restarted is kept only during a rescue"):
+        LadderState(restarted=True)

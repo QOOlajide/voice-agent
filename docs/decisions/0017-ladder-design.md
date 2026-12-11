@@ -346,6 +346,35 @@ Research (part 4):
     - What would change it: giving beginners the completion prompt on
       their first pass; then a real step (option A) is worth it.
 
+29. **How the restart is coded (items 23 and 28).**
+    - **One helper, `_climb(state, rung_order)`**, replaces the two "next
+      rung" calls in rule 2 (`DidNotCommunicate` on a rung) and rule 3
+      (stuck again on the same word, or no word). If the learner is on
+      `EXPLAIN` and `restarted` is False, it goes back to the first rung
+      and sets `restarted=True`; otherwise it climbs one rung as before.
+      Trade-off: one more function to read, but the restart rule lives in
+      one place, so the two climbing rules cannot disagree (DRY).
+    - **"The first rung" is `rung_order[0]`**, read from the config, not a
+      fixed `CUE`, so it follows the config's order like every other climb
+      (item 20). Trade-off: none today (the order is strict).
+    - **What `restarted` means (state field):** True on the second pass,
+      where rung 3 (`step=EXPLAIN`) is a completion prompt; False on the
+      first pass, where rung 3 is an explanation (item 28). The state's
+      check refuses `restarted=True` with no rescue running.
+    - **When it is cleared:** whenever a rescue ends (`_end_rescue`, used by
+      rules 5, 6 and 7) and when a new word starts a fresh rescue. Each
+      word gets its own one restart. It is **not** cleared by rule 6's
+      go-back, so a rescue never restarts twice.
+    - **Defaults that follow from the plan (owner may change):**
+      - A rescue that starts on the cue ("لم أفهم") also restarts when
+        its first explanation fails: cue → repeat → explain → cue → repeat
+        → completion prompt, six rungs before the English word.
+      - If rule 6 goes back to `EXPLAIN` before any restart, and that
+        explanation fails, it restarts too.
+    - **A changed test:** "the same word again" on `EXPLAIN` used to expect
+      `ENGLISH_WORD`; on explain's first pass that climb is now the
+      restart, so it expects `CUE` with `restarted=True`.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
