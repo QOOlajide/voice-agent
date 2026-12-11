@@ -102,7 +102,7 @@ def test_duplicate_ids_are_refused() -> None:
             {
                 "version": "1",
                 "stuck_phrases": [_phrase(), _phrase()],
-                "ladder": {"rung_order": SPEC_ORDER},
+                "ladder": {"rung_order": SPEC_ORDER, "successes_to_ease": 2},
             }
         )
 
@@ -135,6 +135,19 @@ def test_shipped_rung_order_is_the_spec_order() -> None:
 def test_rung_order_must_be_the_spec_order_for_now(order: list[str]) -> None:
     with pytest.raises(ValidationError, match="rung_order must be the spec order"):
         LadderRules.model_validate({"rung_order": order})
+
+
+def test_shipped_step_down_eases_after_2_successes() -> None:
+    # decision 17, item 6: "after 2 successes in a row"
+    assert load_config(CONFIG_PATH).ladder.successes_to_ease == 2
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_successes_to_ease_must_be_at_least_1(value: int) -> None:
+    with pytest.raises(ValidationError, match="successes_to_ease"):
+        LadderRules.model_validate(
+            {"rung_order": SPEC_ORDER, "successes_to_ease": value}
+        )
 
 
 # --- loading behaviour --------------------------------------------------------

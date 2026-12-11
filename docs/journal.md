@@ -30,6 +30,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-08 | `4c92ed8` | 170 | rule 6's memory: `rescue_rung`, `check_retried`: 6 runs |
 | 2026-12-09 | `b79cbec` | 176 | rule 6: a failed concept check goes back once: 6 runs net |
 | 2026-12-11 | `48698fd` | 183 | the restart (`restarted`, `_climb`): 7 runs; 1 row changed |
+| 2026-12-11 | (this commit) | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
 
 ## Tests that were wrong, or caught something
 
@@ -258,6 +259,16 @@ Each entry: what happened → how it was found → what changed → the lesson.
   `EXPLAIN` expected `ENGLISH_WORD`; under the restart (item 23) that
   climb goes back to `CUE` with `restarted=True`, so the row was updated
   (decision 17, item 29).
+
+- **A refactor proven by tests that did not change.** Moving `LadderRules`
+  into `ladder.py` (to avoid a circular import) and passing the rules into
+  `transition` touched every `transition` call in the tests, but no
+  expected result changed and all 183 still passed. One hand-built config
+  in `test_duplicate_ids_are_refused` needed the new required field
+  (it failed with "Field required" first). The swapped-order test now
+  builds its rules with `model_construct`, skipping the config's check on
+  purpose. Lesson: a pure reshuffle should leave every expectation alone;
+  if one has to change, it is not a pure reshuffle.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`
