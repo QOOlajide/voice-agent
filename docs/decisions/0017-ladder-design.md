@@ -392,6 +392,15 @@ Research (part 4):
       `docs/ideas.md` 8. Shrinking the goal before simplifying the
       language: `docs/ideas.md` 9.
 
+31. **The success row counts only while step-down is above 0 (owner's
+    choice B).** `successes_to_ease` (the number) always exists in the
+    config; the counting (`successes_in_a_row`) only matters while there
+    is extra help to take away. At step-down 0 the row stays 0, so it means
+    one thing: progress toward easing. The state's check refuses a row
+    above 0 at step-down 0. Same behaviour for the learner as counting
+    always (a failed rescue resets the row anyway), but clearer to read and
+    in logs. Trade-off: one extra condition where successes are counted.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X
