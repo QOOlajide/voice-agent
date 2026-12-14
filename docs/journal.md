@@ -31,6 +31,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-09 | `b79cbec` | 176 | rule 6: a failed concept check goes back once: 6 runs net |
 | 2026-12-11 | `48698fd` | 183 | the restart (`restarted`, `_climb`): 7 runs; 1 row changed |
 | 2026-12-11 | `86376e0` | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
+| 2026-12-14 | (this commit) | 199 | counters 1b: successes, step-down ±1, rule 9: 13 new runs, 8 rows changed, 1 test removed |
 
 ## Tests that were wrong, or caught something
 
@@ -269,6 +270,26 @@ Each entry: what happened → how it was found → what changed → the lesson.
   builds its rules with `model_construct`, skipping the config's check on
   purpose. Lesson: a pure reshuffle should leave every expectation alone;
   if one has to change, it is not a pure reshuffle.
+
+- **Old rows changed because a failed rescue now costs something.** Eight
+  rows (rule 7 ×5, rule 6's second failure ×2, the fallback after a
+  go-back) expected a calm `LadderState()`; each is a failed rescue, so
+  they now expect `LadderState(step_down=1)`. The "rule 9: not coded yet"
+  test was removed now that rule 9 is coded.
+- **A row that passed for the wrong reason, then proved itself.** Before
+  the code, "a failed rescue at step-down 2 stays 2" already passed:
+  nothing ever changed step-down. After the code, a break-it check
+  (removing `min(..., 2)`) made exactly that row fail. Lesson: a row that
+  passes before the code needs a break-it check after it.
+- **Three break-it checks for 1b.** No cap at 2 → 1 failed. Counting the
+  row at step-down 0 → 4 failed (the new check refuses it, even in rescue
+  endings). English counted as a success → 1 failed. Each restored after.
+- **A gap left on purpose.** English in the concept check (rule 5) has no
+  test; break 3 only reached rule 9. Recorded in decision 17, item 32.
+- **Pseudocode is not code.** The owner reviewed the helpers as
+  pseudocode, then saw "the code does not exist yet" while the tests
+  failed, and was confused. Lesson: say plainly which stage a piece of
+  code is at: plan, test, or real.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

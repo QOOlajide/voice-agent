@@ -194,9 +194,10 @@ def test_saying_nothing_changes_nothing(state: LadderState) -> None:
 def test_any_answer_after_the_fallback_ends_the_rescue(
     term: str | None, event: LadderEvent
 ) -> None:
-    # rule 7 (decision 17, item 24): no concept check, the conversation goes on
+    # rule 7 (decision 17, item 24): no concept check, the conversation goes
+    # on; the rescue failed, so step-down rises by 1 (item 5)
     state = LadderState(step=LadderStep.FALLBACK, term=term)
-    assert transition(state, event, RULES) == LadderState()
+    assert transition(state, event, RULES) == LadderState(step_down=1)
 
 
 S = LadderStep
@@ -264,19 +265,6 @@ def test_next_rung_follows_the_order_given() -> None:
     rules = LadderRules.model_construct(rung_order=swapped, successes_to_ease=2)
     new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), rules)
     assert new.step is S.CUE
-
-
-@pytest.mark.parametrize(
-    ("state", "event"),
-    [
-        (LadderState(), LearnerAnswered()),  # rule 9: needs the counters
-    ],
-)
-def test_rules_not_coded_yet_refuse_to_guess(
-    state: LadderState, event: LadderEvent
-) -> None:
-    with pytest.raises(NotImplementedError, match="open"):
-        transition(state, event, RULES)
 
 
 @pytest.mark.parametrize(
@@ -366,8 +354,9 @@ CHECK_AGAIN = LadderState(
             LadderState(step=S.EXPLAIN, term="طبعة", check_retried=True),
         ),
         # second failure: the rescue ends; the word returns later
-        (CHECK_AGAIN, DidNotCommunicate(), LadderState()),
-        (CHECK_AGAIN, LearnerStuck(entry_rung=S.CUE), LadderState()),
+        # (a failed rescue: step-down rises by 1, item 22)
+        (CHECK_AGAIN, DidNotCommunicate(), LadderState(step_down=1)),
+        (CHECK_AGAIN, LearnerStuck(entry_rung=S.CUE), LadderState(step_down=1)),
         # passing the check the second time ends the rescue cleanly
         (CHECK_AGAIN, LearnerAnswered(), LadderState()),
     ],
@@ -390,7 +379,7 @@ def test_the_concept_check_needs_the_rung_to_go_back_to() -> None:
         (
             LadderState(step=S.FALLBACK, term="طبعة", check_retried=True),
             LearnerAnswered(),
-            LadderState(),
+            LadderState(step_down=1),
         ),
         # a new word starts a fresh rescue: its go-back is unused
         (
@@ -473,3 +462,97 @@ def test_a_new_or_ended_rescue_forgets_the_restart(
 def test_restarted_is_refused_outside_a_rescue() -> None:
     with pytest.raises(ValidationError, match="restarted is kept only during a rescue"):
         LadderState(restarted=True)
+
+
+# --- counters 1b: successes and step-down (decision 17, items 5, 6, 12, 30, 31)
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # rule 9: a normal answer is a success while there is help to take away
+        (
+            LadderState(step_down=2),
+            LearnerAnswered(),
+            LadderState(step_down=2, successes_in_a_row=1),
+        ),
+        # the 2nd success in a row eases step-down and starts the row again
+        (
+            LadderState(step_down=2, successes_in_a_row=1),
+            LearnerAnswered(),
+            LadderState(step_down=1),
+        ),
+        # at step-down 0 there is nothing to ease: no change (item 31)
+        (LadderState(), LearnerAnswered(), LadderState()),
+        # an answer that used English counts as neither (item 18)
+        (
+            LadderState(step_down=2, successes_in_a_row=1),
+            LearnerAnswered(english_parts=("the second one",)),
+            LadderState(step_down=2, successes_in_a_row=1),
+        ),
+        # rule 5: a passed concept check ends the rescue and is the success
+        (
+            LadderState(
+                step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN, step_down=1
+            ),
+            LearnerAnswered(),
+            LadderState(step_down=1, successes_in_a_row=1),
+        ),
+        (
+            LadderState(
+                step=S.CONCEPT_CHECK,
+                term="طبعة",
+                rescue_rung=S.EXPLAIN,
+                step_down=1,
+                successes_in_a_row=1,
+            ),
+            LearnerAnswered(),
+            LadderState(),
+        ),
+        # rule 4: the answer on a rung is not counted; the check is (item 30)
+        (
+            LadderState(step=S.EXPLAIN, term="طبعة", step_down=1),
+            LearnerAnswered(),
+            LadderState(
+                step=S.CONCEPT_CHECK, term="طبعة", rescue_rung=S.EXPLAIN, step_down=1
+            ),
+        ),
+    ],
+)
+def test_successes_ease_step_down(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert transition(state, event, RULES) == expected
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        # a missed answer breaks the row (item 27)
+        (DidNotCommunicate(), LadderState(step_down=2)),
+        # a stuck phrase breaks the row, and starts a rescue (item 30)
+        (LearnerStuck(entry_rung=S.CUE), LadderState(step=S.CUE, step_down=2)),
+        # silence changes nothing, the row included (rule 8)
+        (SaidNothing(), LadderState(step_down=2, successes_in_a_row=1)),
+    ],
+)
+def test_what_breaks_the_success_row(event: LadderEvent, expected: LadderState) -> None:
+    state = LadderState(step_down=2, successes_in_a_row=1)
+    assert transition(state, event, RULES) == expected
+
+
+@pytest.mark.parametrize(
+    ("step_down", "expected_step_down"),
+    [(0, 1), (1, 2), (2, 2)],  # never above 2 (item 5; the field's le=2)
+)
+def test_a_failed_rescue_raises_step_down(
+    step_down: int, expected_step_down: int
+) -> None:
+    state = LadderState(step=S.FALLBACK, term="طبعة", step_down=step_down)
+    new = transition(state, LearnerAnswered(), RULES)
+    assert new == LadderState(step_down=expected_step_down)
+
+
+def test_no_success_row_at_step_down_0() -> None:
+    with pytest.raises(ValidationError, match="only counts while step_down"):
+        LadderState(successes_in_a_row=1)

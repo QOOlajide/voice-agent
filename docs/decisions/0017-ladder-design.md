@@ -401,6 +401,47 @@ Research (part 4):
     always (a failed rescue resets the row anyway), but clearer to read and
     in logs. Trade-off: one extra condition where successes are counted.
 
+32. **How the counters (slice 1b) are coded.** What was built, what was
+    chosen instead of alternatives, and what is not covered yet.
+    - **Order of work: design, then tests, then code.** The helpers were
+      first shown as pseudocode and discussed; then the tests were written
+      and run against the old code (19 failed); then the code was written
+      (199 passed). The owner was confused by the gap between "we went over
+      these" and "the code does not exist yet": the discussion was of
+      pseudocode only, and this should have been said more clearly.
+    - **Three small helpers, each returning a dict of field changes:**
+      `_success(state, rules)`, `_break_row()`, `_failed_rescue(state)`.
+      Chosen over helpers that build a whole new state, because some turns
+      need two changes at once (a passed check ends the rescue *and* counts
+      a success); dicts merge into one `_with(...)` call. Trade-off: the
+      keys are plain strings, so pyright cannot check field names; a typo is
+      caught when the code runs (`extra="forbid"`) and by the tests. A
+      `TypedDict` would catch it earlier; not done, to keep it small.
+    - **`_end_rescue(state, **counters)`** now takes extra changes, so every
+      ending sets its counters in the same step: a passed check
+      (`_success`), the fallback and the 2nd failed check (`_failed_rescue`).
+    - **Where each helper is called:** rule 9 (a normal answer) and rule 5
+      (a passed check) call `_success`, unless the answer used English
+      (`used_english`: no change, item 18); rule 1 (a stuck phrase starts a
+      rescue) and `DidNotCommunicate` (climbing, or outside a rescue) call
+      `_break_row`; rule 7 and the 2nd failed check call `_failed_rescue`.
+      Rule 4 (an answer on a rung) changes no counter (item 30).
+    - **Two guards on step-down (defence in depth):** `min(..., 2)` in
+      `_failed_rescue` makes the right thing happen (stay at 2); the field's
+      `le=2` / `ge=0` refuse any bug that gets past it.
+    - **A new state check** refuses `successes_in_a_row > 0` at step-down 0
+      (item 31), so the row only ever means "progress toward easing".
+    - **Item 27 changed slightly:** a missed answer outside a rescue no
+      longer leaves the state untouched; it breaks the row. The ladder
+      still does not move.
+    - **Not covered yet:** an English answer *in the concept check* (rule
+      5's `used_english` branch) has no test; a mixed answer ("أريد the
+      second edition") is not a separate test row (the code treats any
+      English part the same). Offered to the owner, not added.
+    - **Open:** the name `successes_in_a_row` (and the word "row") confused
+      the owner; it only means something after a struggle. A clearer name
+      (e.g. `recovery_streak`) is to be discussed.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X

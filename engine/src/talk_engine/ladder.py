@@ -104,6 +104,16 @@ class LadderState(BaseModel):
             raise ValueError("restarted is kept only during a rescue")
         return self
 
+    @model_validator(mode="after")
+    def _success_row_needs_help_to_ease(self) -> Self:
+        # decision 17, item 31: the row is progress toward easing, so it only
+        # counts while there is extra help (step-down above 0) to take away
+        if self.step_down == 0 and self.successes_in_a_row > 0:
+            raise ValueError(
+                "successes_in_a_row only counts while step_down is above 0"
+            )
+        return self
+
 
 # --- Events: what happened on one learner turn (decision 17, items 17-18) ---
 
@@ -171,11 +181,12 @@ def transition(
         ):
             # rule 7: after the English explanation, any answer ends the
             # rescue and the conversation continues (decision 17, item 24)
-            return _end_rescue(state)
+            return _end_rescue(state, **_failed_rescue(state))
 
         case LearnerStuck(entry_rung=rung, term=term):
             if state.step is LadderStep.NOT_RESCUING:
-                return _with(state, step=rung, term=term)  # rule 1: start
+                # rule 1: start; being stuck breaks the success row (item 30)
+                return _with(state, step=rung, term=term, **_break_row())
             if state.step in rung_order:
                 if term is not None and term != state.term:
                     # a new word mid-ladder: a fresh rescue; the old word
@@ -198,24 +209,34 @@ def transition(
         case DidNotCommunicate():
             if state.step in rung_order:
                 # rule 2: the help did not land, so climb one rung
-                return _climb(state, rung_order)
+                return _with(_climb(state, rung_order), **_break_row())
             if state.step is LadderStep.NOT_RESCUING:
                 # a normal turn that did not land ("أريد كتاب" to "which
                 # edition?"): a speaking problem, not an understanding one, so
-                # the ladder does not move; Khālid rephrases (item 27)
-                return state
+                # the ladder does not move; Khālid rephrases (item 27). Not a
+                # success, so the row breaks
+                return _with(state, **_break_row())
             # the concept check is the only state left (rule 7 took the fallback)
             return _failed_check(state)
 
-        case LearnerAnswered():
+        case LearnerAnswered(used_english=used_english):
+            if state.step is LadderStep.NOT_RESCUING:
+                # rule 9: a normal answer that communicates is a success
+                # (item 12), unless it used English: neither (item 18)
+                if used_english:
+                    return state
+                return _with(state, **_success(state, rules))
             if state.step in rung_order:
                 # rule 4: "Stop the moment the learner succeeds" (spec)
                 return _with(
                     state, step=LadderStep.CONCEPT_CHECK, rescue_rung=state.step
                 )
             if state.step is LadderStep.CONCEPT_CHECK:
-                # rule 5: the meaning landed, so the rescue is over
-                return _end_rescue(state)
+                # rule 5: the meaning landed, so the rescue is over; the
+                # passed check is the rescue's one success (item 30)
+                if used_english:
+                    return _end_rescue(state)
+                return _end_rescue(state, **_success(state, rules))
             raise NotImplementedError(f"answered during {state.step.name}: open")
 
 
@@ -223,12 +244,13 @@ def _failed_check(state: LadderState) -> LadderState:
     """Rule 6 (decision 17, item 22): the first failed concept check goes back
     to the rung the learner answered on; the second lets the rescue go."""
     if state.check_retried:
-        return _end_rescue(state)
+        return _end_rescue(state, **_failed_rescue(state))
     return _with(state, step=state.rescue_rung, rescue_rung=None, check_retried=True)
 
 
-def _end_rescue(state: LadderState) -> LadderState:
-    """Back to normal conversation: the rescue's own memory is cleared."""
+def _end_rescue(state: LadderState, **counters: object) -> LadderState:
+    """Back to normal conversation: the rescue's own memory is cleared, and
+    any counter changes for how it ended (a success or a failure) applied."""
     return _with(
         state,
         step=LadderStep.NOT_RESCUING,
@@ -236,7 +258,34 @@ def _end_rescue(state: LadderState) -> LadderState:
         rescue_rung=None,
         check_retried=False,
         restarted=False,
+        **counters,
     )
+
+
+# --- Counters (decision 17, items 5, 6, 12, 30, 31). Each returns the field
+# changes for one kind of turn, so they can be merged into one new state.
+
+
+def _success(state: LadderState, rules: LadderRules) -> dict[str, object]:
+    """A good turn. It counts only while there is help to take away (item 31);
+    at `successes_to_ease` in a row, step-down eases by 1 and the row restarts."""
+    if state.step_down == 0:
+        return {}
+    row = state.successes_in_a_row + 1
+    if row >= rules.successes_to_ease:
+        return {"step_down": state.step_down - 1, "successes_in_a_row": 0}
+    return {"successes_in_a_row": row}
+
+
+def _break_row() -> dict[str, object]:
+    """A missed answer or a stuck phrase: the success row starts again."""
+    return {"successes_in_a_row": 0}
+
+
+def _failed_rescue(state: LadderState) -> dict[str, object]:
+    """The fallback ended the rescue, or the 2nd concept check failed: more
+    help (step-down +1, never above 2) and the row starts again."""
+    return {"step_down": min(state.step_down + 1, 2), "successes_in_a_row": 0}
 
 
 def _climb(state: LadderState, rung_order: tuple[LadderStep, ...]) -> LadderState:
