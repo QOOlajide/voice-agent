@@ -81,6 +81,8 @@
       "english_word",
       "starter"
     ],
-    "successes_to_ease": 2
+    "successes_to_ease": 2,
+    "rescues_to_tighten": 3,
+    "rescue_window": 5
   }
 }

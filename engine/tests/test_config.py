@@ -102,12 +102,28 @@ def test_duplicate_ids_are_refused() -> None:
             {
                 "version": "1",
                 "stuck_phrases": [_phrase(), _phrase()],
-                "ladder": {"rung_order": SPEC_ORDER, "successes_to_ease": 2},
+                "ladder": {
+                    "rung_order": SPEC_ORDER,
+                    "successes_to_ease": 2,
+                    "rescues_to_tighten": 3,
+                    "rescue_window": 5,
+                },
             }
         )
 
 
 # --- the ladder's rung order (decision 17, item 20) -------------------------
+
+
+def _ladder(**overrides: object) -> dict[str, object]:
+    """A valid ladder section, with any fields replaced by `overrides`."""
+    base: dict[str, object] = {
+        "rung_order": ["cue", "repeat", "explain", "english_word", "starter"],
+        "successes_to_ease": 2,
+        "rescues_to_tighten": 3,
+        "rescue_window": 5,
+    }
+    return base | overrides
 
 
 def test_shipped_rung_order_is_the_spec_order() -> None:
@@ -145,9 +161,29 @@ def test_shipped_step_down_eases_after_2_successes() -> None:
 @pytest.mark.parametrize("value", [0, -1])
 def test_successes_to_ease_must_be_at_least_1(value: int) -> None:
     with pytest.raises(ValidationError, match="successes_to_ease"):
-        LadderRules.model_validate(
-            {"rung_order": SPEC_ORDER, "successes_to_ease": value}
-        )
+        LadderRules.model_validate(_ladder(successes_to_ease=value))
+
+
+def test_shipped_busy_learner_rule_is_3_in_5() -> None:
+    # decision 17, item 5: "3 rescues within the last 5 turns"
+    ladder = load_config(CONFIG_PATH).ladder
+    assert (ladder.rescues_to_tighten, ladder.rescue_window) == (3, 5)
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"rescues_to_tighten": 0}, "rescues_to_tighten"),
+        ({"rescue_window": 0}, "rescue_window"),
+        # 6 rescues can never fit in a window of 5 turns
+        ({"rescues_to_tighten": 6}, "cannot exceed rescue_window"),
+    ],
+)
+def test_busy_learner_numbers_must_make_sense(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        LadderRules.model_validate(_ladder(**fields))
 
 
 # --- loading behaviour --------------------------------------------------------

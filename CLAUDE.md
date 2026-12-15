@@ -67,8 +67,9 @@ The owner is learning to engineer, not vibe code. They steer; Claude supports.
   field, `_climb`) coded and tested. Counters slice 1a: `LadderRules` moved
   into `ladder.py`, `successes_to_ease` in the config (`docs/talking-points/`).
   Counters 1b (successes, step-down ±1, rule 9; decision 17, items 30–32)
-  coded and tested (199 test runs). Next: counters slice 2 (3 rescues in 5
-  turns), slice 3 (last resort). Open: rename `successes_in_a_row`. See `docs/handoff.md` for open decisions.
+  coded and tested. Counters slice 2 (3 rescues in 5 turns; item 33;
+  `take_turn` = move + window) coded and tested (212 test runs). Next:
+  slice 3 (last resort), the ladder's last. Open: rename `successes_in_a_row`. See `docs/handoff.md` for open decisions.
 - Open:
   - The seed (decision 16): bookshop or the mosque scene.
   - Stuck-phrase edge cases E1–E4 and E6 (decision 14).

@@ -12,6 +12,7 @@ from talk_engine.ladder import (
     LearnerAnswered,
     LearnerStuck,
     SaidNothing,
+    take_turn,
     transition,
 )
 
@@ -158,6 +159,8 @@ RULES = LadderRules.model_validate(
     {
         "rung_order": ["cue", "repeat", "explain", "english_word", "starter"],
         "successes_to_ease": 2,
+        "rescues_to_tighten": 3,
+        "rescue_window": 5,
     }
 )
 
@@ -262,7 +265,9 @@ def test_next_rung_follows_the_order_given() -> None:
     swapped = (S.REPEAT, S.CUE, S.EXPLAIN, S.ENGLISH_WORD, S.STARTER)
     # model_construct skips the config's "spec order only" check on purpose:
     # transition itself must follow whatever order it is given
-    rules = LadderRules.model_construct(rung_order=swapped, successes_to_ease=2)
+    rules = LadderRules.model_construct(
+        rung_order=swapped, successes_to_ease=2, rescues_to_tighten=3, rescue_window=5
+    )
     new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), rules)
     assert new.step is S.CUE
 
@@ -556,3 +561,88 @@ def test_a_failed_rescue_raises_step_down(
 def test_no_success_row_at_step_down_0() -> None:
     with pytest.raises(ValidationError, match="only counts while step_down"):
         LadderState(successes_in_a_row=1)
+
+
+# --- counters slice 2: the busy-learner rule (decision 17, items 5 and 33) --
+# take_turn = transition (the move) + the sliding window of the last 5 turns.
+# True in the window = that turn STARTED a rescue.
+
+STUCK = LearnerStuck(entry_rung=S.CUE)  # "لم أفهم": starts a rescue from calm
+F, T = False, True
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # the 3rd rescue started within 5 turns: step-down +1, window emptied
+        (
+            LadderState(recent_rescues=(T, F, F, T)),
+            STUCK,
+            LadderState(step=S.CUE, step_down=1),
+        ),
+        # only the 2nd within 5 turns: no change, the start is remembered
+        (
+            LadderState(recent_rescues=(T, F, F, F)),
+            STUCK,
+            LadderState(step=S.CUE, recent_rescues=(T, F, F, F, T)),
+        ),
+        # 3 starts over 6 turns: the oldest drops out, so only 2 remain
+        (
+            LadderState(recent_rescues=(T, T, F, F, F)),
+            STUCK,
+            LadderState(step=S.CUE, recent_rescues=(T, F, F, F, T)),
+        ),
+        # at step-down 2 it stays 2 (never above 2); the window still empties
+        (
+            LadderState(step_down=2, recent_rescues=(T, T)),
+            STUCK,
+            LadderState(step=S.CUE, step_down=2),
+        ),
+        # a new word mid-ladder starts a rescue too, so it counts
+        (
+            LadderState(step=S.ENGLISH_WORD, term="طبعة", recent_rescues=(T, T)),
+            LearnerStuck(entry_rung=S.EXPLAIN, term="قلم"),
+            LadderState(step=S.EXPLAIN, term="قلم", step_down=1),
+        ),
+    ],
+)
+def test_three_rescues_in_five_turns_raise_step_down(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert take_turn(state, event, RULES) == expected
+
+
+@pytest.mark.parametrize(
+    ("state", "event", "expected"),
+    [
+        # climbing inside a rescue is a turn, but not a new rescue
+        (
+            LadderState(step=S.CUE, term="طبعة", recent_rescues=(T,)),
+            DidNotCommunicate(),
+            LadderState(step=S.REPEAT, term="طبعة", recent_rescues=(T, F)),
+        ),
+        # "لم أفهم" again mid-ladder (rule 3) is a stuck phrase, but the same
+        # rescue: it climbs, and is not counted as a new rescue
+        (
+            LadderState(step=S.CUE, term="طبعة", recent_rescues=(T,)),
+            STUCK,
+            LadderState(step=S.REPEAT, term="طبعة", recent_rescues=(T, F)),
+        ),
+        # the window never holds more than 5 turns: the oldest drops out
+        (
+            LadderState(recent_rescues=(T, F, F, F, F)),
+            LearnerAnswered(),
+            LadderState(recent_rescues=(F, F, F, F, F)),
+        ),
+        # silence is not a turn (rule 8): nothing changes, the window included
+        (
+            LadderState(recent_rescues=(T, T)),
+            SaidNothing(),
+            LadderState(recent_rescues=(T, T)),
+        ),
+    ],
+)
+def test_the_window_remembers_the_last_five_turns(
+    state: LadderState, event: LadderEvent, expected: LadderState
+) -> None:
+    assert take_turn(state, event, RULES) == expected

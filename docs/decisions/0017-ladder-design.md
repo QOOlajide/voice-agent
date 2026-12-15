@@ -442,6 +442,30 @@ Research (part 4):
       the owner; it only means something after a struggle. A clearer name
       (e.g. `recovery_streak`) is to be discussed.
 
+33. **The busy-learner rule (counters slice 2; item 5), owner's choices.**
+    - `recent_rescues` is a sliding window over the last `rescue_window`
+      learner turns (5): one entry per turn, True if that turn **started**
+      a rescue (rule 1, or a new word mid-ladder), not every turn spent
+      inside one. When turn 6 comes in, turn 1 drops out.
+    - When the window holds `rescues_to_tighten` (3) or more, step-down
+      rises by 1 (never above 2), the success row resets, and the window
+      is emptied, so 3 *new* rescues are needed to raise it again.
+    - Silence (`SaidNothing`) is not a turn for the window (rule 8: it
+      changes nothing).
+    - Both numbers live in the config's `ladder` section; the loader
+      refuses values below 1 and `rescues_to_tighten > rescue_window`.
+    - **Coded as a new function, `take_turn(state, event, rules)`**: the
+      move (`transition`) and then the window (`_remember_turn`). The turn
+      loop calls `take_turn`. Chosen over putting the window inside
+      `transition`, because the window changes the state on every turn and
+      would have changed the expected state of ~50 older tests that are not
+      about it. Trade-off: two public functions; the loop must call
+      `take_turn`, which its docstring says.
+    - "Started a rescue" is read by comparing the state before and after
+      the move: a stuck phrase, now on a rung, and either calm before
+      (rule 1) or a different word (item 26). "لم أفهم" again on the same
+      word (rule 3) is a climb, not a start.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X

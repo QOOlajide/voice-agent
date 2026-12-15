@@ -43,6 +43,10 @@ class LadderRules(BaseModel):
     rung_order: tuple[LadderStep, ...]
     # step-down eases (−1) after this many successes in a row (item 6)
     successes_to_ease: int = Field(ge=1)
+    # the busy-learner rule (items 5, 33): this many rescues started within
+    # the last `rescue_window` learner turns raise step-down by 1
+    rescues_to_tighten: int = Field(ge=1)
+    rescue_window: int = Field(ge=1)
 
     @field_validator("rung_order", mode="before")
     @classmethod
@@ -56,6 +60,12 @@ class LadderRules(BaseModel):
                 f"(decision 17, item 20), got {names!r}"
             )
         return SPEC_RUNG_ORDER
+
+    @model_validator(mode="after")
+    def _tighten_fits_in_window(self) -> Self:
+        if self.rescues_to_tighten > self.rescue_window:
+            raise ValueError("rescues_to_tighten cannot exceed rescue_window")
+        return self
 
 
 class LadderState(BaseModel):
@@ -238,6 +248,41 @@ def transition(
                     return _end_rescue(state)
                 return _end_rescue(state, **_success(state, rules))
             raise NotImplementedError(f"answered during {state.step.name}: open")
+
+
+def take_turn(
+    state: LadderState, event: LadderEvent, rules: LadderRules
+) -> LadderState:
+    """One learner turn: the ladder's move (`transition`), then the busy-learner
+    window (decision 17, items 5 and 33). The turn loop calls this, not
+    `transition` directly."""
+    new = transition(state, event, rules)
+    if isinstance(event, SaidNothing):
+        return new  # silence is not a turn (rule 8)
+    # a rescue STARTED this turn: from calm (rule 1), or a new word mid-ladder
+    started = (
+        isinstance(event, LearnerStuck)
+        and new.step in rules.rung_order
+        and (state.step is LadderStep.NOT_RESCUING or new.term != state.term)
+    )
+    return _with(new, **_remember_turn(new, rules, started))
+
+
+def _remember_turn(
+    state: LadderState, rules: LadderRules, started_rescue: bool
+) -> dict[str, object]:
+    """Slide the window: add this turn, keep the last `rescue_window` turns. At
+    `rescues_to_tighten` rescues in it, more help (step-down +1, never above 2),
+    the success row restarts, and the window empties so 3 *new* rescues are
+    needed to raise it again."""
+    window = (*state.recent_rescues, started_rescue)[-rules.rescue_window :]
+    if window.count(True) >= rules.rescues_to_tighten:
+        return {
+            "step_down": min(state.step_down + 1, 2),
+            "successes_in_a_row": 0,
+            "recent_rescues": (),
+        }
+    return {"recent_rescues": window}
 
 
 def _failed_check(state: LadderState) -> LadderState:

@@ -32,6 +32,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-11 | `48698fd` | 183 | the restart (`restarted`, `_climb`): 7 runs; 1 row changed |
 | 2026-12-11 | `86376e0` | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
 | 2026-12-14 | `5721598` | 199 | counters 1b: successes, step-down ±1, rule 9: 13 new runs, 8 rows changed, 1 test removed |
+| 2026-12-15 | (this commit) | 212 | counters slice 2: 3 rescues in 5 turns (`take_turn`): 13 new runs |
 
 ## Tests that were wrong, or caught something
 
@@ -290,6 +291,21 @@ Each entry: what happened → how it was found → what changed → the lesson.
   pseudocode, then saw "the code does not exist yet" while the tests
   failed, and was confused. Lesson: say plainly which stage a piece of
   code is at: plan, test, or real.
+
+- **A stub showed the tests failing for the right reason.** The first run
+  failed only because `take_turn` did not exist (an import error), which
+  proves nothing about the rule. A stub that did the move without the
+  window made the 7 window rows fail (silence passed, as it should).
+- **A break-it check found a missing row.** Counting every stuck turn
+  inside a rescue as a new rescue still passed all 211 tests: the only
+  "climb" row used `DidNotCommunicate`, which never counts. Added "لم أفهم
+  again on the same word" (rule 3); breaking it again failed that row.
+- **A failed restore, caught.** Undoing that break-it check used a text
+  replace that matched in more than one place, so the restore did nothing
+  and the next "211 passed" ran on broken code. Found from the error in
+  the output; the line was put back and confirmed with a search before
+  re-running. Lesson: after a break-it check, confirm the code is really
+  back before trusting the next green run.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`
