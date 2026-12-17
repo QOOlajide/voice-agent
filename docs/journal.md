@@ -33,6 +33,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-11 | `86376e0` | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
 | 2026-12-14 | `5721598` | 199 | counters 1b: successes, step-down ±1, rule 9: 13 new runs, 8 rows changed, 1 test removed |
 | 2026-12-15 | `58a915e` | 212 | counters slice 2: 3 rescues in 5 turns (`take_turn`): 13 new runs |
+| 2026-12-17 | (this commit) | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
 
 ## Tests that were wrong, or caught something
 
@@ -306,6 +307,20 @@ Each entry: what happened → how it was found → what changed → the lesson.
   the output; the line was put back and confirmed with a search before
   re-running. Lesson: after a break-it check, confirm the code is really
   back before trusting the next green run.
+
+- **A row moved to where it belongs.** "A failed rescue at step-down 2
+  stays 2" (slice 1b) now also counts a failure at max, so it left the
+  step-down test and became the `(0, 1)` row of the new "failure at max"
+  test.
+- **A safer break-it routine.** After the failed restore in slice 2, the
+  good file was saved to the scratchpad before breaking anything, restored
+  by copying it back, and checked byte for byte (`cmp`: identical) before
+  the next run. Three breaks (no cap; `last_resort` ignoring "before"; a
+  success not resetting the count) each failed the intended rows.
+- **Rows that passed for the wrong reason before the code.** With a stub
+  `last_resort` that always returns `None`, the three `None` rows passed;
+  with no counting yet, the `(2, 2)` cap row passed. Break-it checks 1 and
+  2 then made exactly those rows fail.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`

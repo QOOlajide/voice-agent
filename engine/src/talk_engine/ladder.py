@@ -47,6 +47,10 @@ class LadderRules(BaseModel):
     # the last `rescue_window` learner turns raise step-down by 1
     rescues_to_tighten: int = Field(ge=1)
     rescue_window: int = Field(ge=1)
+    # the last resort (items 7, 34): failed rescues in a row at step-down 2
+    # before the goal shrinks to its required steps, and before the scene ends
+    failures_to_shrink_goal: int = Field(ge=1)
+    failures_to_end_scene: int = Field(ge=1)
 
     @field_validator("rung_order", mode="before")
     @classmethod
@@ -65,6 +69,14 @@ class LadderRules(BaseModel):
     def _tighten_fits_in_window(self) -> Self:
         if self.rescues_to_tighten > self.rescue_window:
             raise ValueError("rescues_to_tighten cannot exceed rescue_window")
+        return self
+
+    @model_validator(mode="after")
+    def _shrink_comes_before_end(self) -> Self:
+        if self.failures_to_shrink_goal >= self.failures_to_end_scene:
+            raise ValueError(
+                "failures_to_shrink_goal must be below failures_to_end_scene"
+            )
         return self
 
 
@@ -122,6 +134,9 @@ class LadderState(BaseModel):
             raise ValueError(
                 "successes_in_a_row only counts while step_down is above 0"
             )
+        # item 34: failed rescues in a row *at step-down 2*
+        if self.failures_at_max > 0 and self.step_down != 2:
+            raise ValueError("failures_at_max only counts at step_down 2")
         return self
 
 
@@ -191,7 +206,7 @@ def transition(
         ):
             # rule 7: after the English explanation, any answer ends the
             # rescue and the conversation continues (decision 17, item 24)
-            return _end_rescue(state, **_failed_rescue(state))
+            return _end_rescue(state, **_failed_rescue(state, rules))
 
         case LearnerStuck(entry_rung=rung, term=term):
             if state.step is LadderStep.NOT_RESCUING:
@@ -213,7 +228,7 @@ def transition(
                 return _climb(state, rung_order)
             if state.step is LadderStep.CONCEPT_CHECK:
                 # a stuck phrase in the check is a failed check (item 25)
-                return _failed_check(state)
+                return _failed_check(state, rules)
             raise NotImplementedError(f"stuck during {state.step.name}: open")
 
         case DidNotCommunicate():
@@ -227,7 +242,7 @@ def transition(
                 # success, so the row breaks
                 return _with(state, **_break_row())
             # the concept check is the only state left (rule 7 took the fallback)
-            return _failed_check(state)
+            return _failed_check(state, rules)
 
         case LearnerAnswered(used_english=used_english):
             if state.step is LadderStep.NOT_RESCUING:
@@ -248,6 +263,22 @@ def transition(
                     return _end_rescue(state)
                 return _end_rescue(state, **_success(state, rules))
             raise NotImplementedError(f"answered during {state.step.name}: open")
+
+
+def last_resort(
+    before: LadderState, after: LadderState, rules: LadderRules
+) -> str | None:
+    """What the last resort says *this* turn (decision 17, items 7 and 34):
+    "shrink_goal" or "end_scene" when `failures_at_max` has just reached that
+    threshold, else None. Comparing before and after means the goal is shrunk
+    once, not on every turn. The turn loop calls this after `take_turn`."""
+    reached = after.failures_at_max
+    was = before.failures_at_max
+    if was < rules.failures_to_end_scene <= reached:
+        return "end_scene"
+    if was < rules.failures_to_shrink_goal <= reached:
+        return "shrink_goal"
+    return None
 
 
 def take_turn(
@@ -285,11 +316,11 @@ def _remember_turn(
     return {"recent_rescues": window}
 
 
-def _failed_check(state: LadderState) -> LadderState:
+def _failed_check(state: LadderState, rules: LadderRules) -> LadderState:
     """Rule 6 (decision 17, item 22): the first failed concept check goes back
     to the rung the learner answered on; the second lets the rescue go."""
     if state.check_retried:
-        return _end_rescue(state, **_failed_rescue(state))
+        return _end_rescue(state, **_failed_rescue(state, rules))
     return _with(state, step=state.rescue_rung, rescue_rung=None, check_retried=True)
 
 
@@ -317,9 +348,14 @@ def _success(state: LadderState, rules: LadderRules) -> dict[str, object]:
     if state.step_down == 0:
         return {}
     row = state.successes_in_a_row + 1
+    # a success also breaks any run of failed rescues at step-down 2 (item 34)
     if row >= rules.successes_to_ease:
-        return {"step_down": state.step_down - 1, "successes_in_a_row": 0}
-    return {"successes_in_a_row": row}
+        return {
+            "step_down": state.step_down - 1,
+            "successes_in_a_row": 0,
+            "failures_at_max": 0,
+        }
+    return {"successes_in_a_row": row, "failures_at_max": 0}
 
 
 def _break_row() -> dict[str, object]:
@@ -327,10 +363,20 @@ def _break_row() -> dict[str, object]:
     return {"successes_in_a_row": 0}
 
 
-def _failed_rescue(state: LadderState) -> dict[str, object]:
+def _failed_rescue(state: LadderState, rules: LadderRules) -> dict[str, object]:
     """The fallback ended the rescue, or the 2nd concept check failed: more
-    help (step-down +1, never above 2) and the row starts again."""
-    return {"step_down": min(state.step_down + 1, 2), "successes_in_a_row": 0}
+    help (step-down +1, never above 2) and the row starts again. Already at
+    step-down 2, there is no more help to give: it counts toward the last
+    resort instead (items 7, 34), never past `failures_to_end_scene`."""
+    changes: dict[str, object] = {
+        "step_down": min(state.step_down + 1, 2),
+        "successes_in_a_row": 0,
+    }
+    if state.step_down == 2:
+        changes["failures_at_max"] = min(
+            state.failures_at_max + 1, rules.failures_to_end_scene
+        )
+    return changes
 
 
 def _climb(state: LadderState, rung_order: tuple[LadderStep, ...]) -> LadderState:

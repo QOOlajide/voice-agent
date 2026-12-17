@@ -107,6 +107,8 @@ def test_duplicate_ids_are_refused() -> None:
                     "successes_to_ease": 2,
                     "rescues_to_tighten": 3,
                     "rescue_window": 5,
+                    "failures_to_shrink_goal": 1,
+                    "failures_to_end_scene": 2,
                 },
             }
         )
@@ -122,6 +124,8 @@ def _ladder(**overrides: object) -> dict[str, object]:
         "successes_to_ease": 2,
         "rescues_to_tighten": 3,
         "rescue_window": 5,
+        "failures_to_shrink_goal": 1,
+        "failures_to_end_scene": 2,
     }
     return base | overrides
 
@@ -180,6 +184,27 @@ def test_shipped_busy_learner_rule_is_3_in_5() -> None:
     ],
 )
 def test_busy_learner_numbers_must_make_sense(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        LadderRules.model_validate(_ladder(**fields))
+
+
+def test_shipped_last_resort_is_shrink_at_1_end_at_2() -> None:
+    # decision 17, item 7: "1 → shrink, 2 → end"
+    ladder = load_config(CONFIG_PATH).ladder
+    assert (ladder.failures_to_shrink_goal, ladder.failures_to_end_scene) == (1, 2)
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"failures_to_shrink_goal": 0}, "failures_to_shrink_goal"),
+        # the goal must shrink before the scene ends
+        ({"failures_to_shrink_goal": 2}, "must be below failures_to_end_scene"),
+    ],
+)
+def test_last_resort_numbers_must_make_sense(
     fields: dict[str, object], message: str
 ) -> None:
     with pytest.raises(ValidationError, match=message):

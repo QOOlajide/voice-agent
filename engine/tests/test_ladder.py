@@ -12,6 +12,7 @@ from talk_engine.ladder import (
     LearnerAnswered,
     LearnerStuck,
     SaidNothing,
+    last_resort,
     take_turn,
     transition,
 )
@@ -161,6 +162,8 @@ RULES = LadderRules.model_validate(
         "successes_to_ease": 2,
         "rescues_to_tighten": 3,
         "rescue_window": 5,
+        "failures_to_shrink_goal": 1,
+        "failures_to_end_scene": 2,
     }
 )
 
@@ -266,7 +269,12 @@ def test_next_rung_follows_the_order_given() -> None:
     # model_construct skips the config's "spec order only" check on purpose:
     # transition itself must follow whatever order it is given
     rules = LadderRules.model_construct(
-        rung_order=swapped, successes_to_ease=2, rescues_to_tighten=3, rescue_window=5
+        rung_order=swapped,
+        successes_to_ease=2,
+        rescues_to_tighten=3,
+        rescue_window=5,
+        failures_to_shrink_goal=1,
+        failures_to_end_scene=2,
     )
     new = transition(LadderState(step=S.REPEAT), DidNotCommunicate(), rules)
     assert new.step is S.CUE
@@ -548,7 +556,7 @@ def test_what_breaks_the_success_row(event: LadderEvent, expected: LadderState) 
 
 @pytest.mark.parametrize(
     ("step_down", "expected_step_down"),
-    [(0, 1), (1, 2), (2, 2)],  # never above 2 (item 5; the field's le=2)
+    [(0, 1), (1, 2)],
 )
 def test_a_failed_rescue_raises_step_down(
     step_down: int, expected_step_down: int
@@ -646,3 +654,61 @@ def test_the_window_remembers_the_last_five_turns(
     state: LadderState, event: LadderEvent, expected: LadderState
 ) -> None:
     assert take_turn(state, event, RULES) == expected
+
+
+# --- counters slice 3: the last resort at step-down 2 (items 7 and 34) ------
+
+
+@pytest.mark.parametrize(
+    ("failures_before", "failures_after"),
+    [
+        (0, 1),  # 1st failed rescue at step-down 2 → shrink the goal
+        (1, 2),  # 2nd → end the scene
+        (2, 2),  # never past failures_to_end_scene
+    ],
+)
+def test_a_failed_rescue_at_step_down_2_counts_as_a_failure_at_max(
+    failures_before: int, failures_after: int
+) -> None:
+    state = LadderState(
+        step=S.FALLBACK, term="طبعة", step_down=2, failures_at_max=failures_before
+    )
+    new = transition(state, LearnerAnswered(), RULES)
+    assert new == LadderState(step_down=2, failures_at_max=failures_after)
+
+
+def test_a_failed_rescue_below_step_down_2_is_not_a_failure_at_max() -> None:
+    # step-down 1 → 2: more help first; the count starts only once at 2
+    state = LadderState(step=S.FALLBACK, term="طبعة", step_down=1)
+    assert transition(state, LearnerAnswered(), RULES) == LadderState(step_down=2)
+
+
+def test_a_success_resets_the_failures_at_max() -> None:
+    # "in a row": a good normal answer at step-down 2 breaks the run
+    state = LadderState(step_down=2, failures_at_max=1)
+    new = transition(state, LearnerAnswered(), RULES)
+    assert new == LadderState(step_down=2, successes_in_a_row=1)
+
+
+def test_failures_at_max_only_counts_at_step_down_2() -> None:
+    with pytest.raises(ValidationError, match="only counts at step_down 2"):
+        LadderState(step_down=1, failures_at_max=1)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected"),
+    [
+        (0, 1, "shrink_goal"),  # just reached 1
+        (1, 2, "end_scene"),  # just reached 2
+        (1, 1, None),  # still 1: already shrunk, don't shrink again
+        (0, 0, None),  # nothing happened
+        (2, 2, None),  # already ended
+    ],
+)
+def test_last_resort_says_what_just_happened(
+    before: int, after: int, expected: str | None
+) -> None:
+    def at_max(failures: int) -> LadderState:
+        return LadderState(step_down=2, failures_at_max=failures)
+
+    assert last_resort(at_max(before), at_max(after), RULES) == expected

@@ -466,6 +466,37 @@ Research (part 4):
       (rule 1) or a different word (item 26). "لم أفهم" again on the same
       word (rule 3) is a climb, not a start.
 
+34. **How the engine learns "shrink the goal" / "end the scene" (counters
+    slice 3; item 7): option A plus a helper (owner's choice).**
+    - `failures_at_max` counts failed rescues **in a row while step-down
+      is already 2**. A failed rescue at step-down 0 or 1 only raises
+      step-down. Any success resets it to 0. The state refuses a count
+      above 0 unless step-down is 2.
+    - Thresholds in the config (item 7: "the thresholds go in the
+      config"): `failures_to_shrink_goal: 1`, `failures_to_end_scene: 2`;
+      the loader refuses values below 1 and shrink ≥ end. The count never
+      goes past `failures_to_end_scene`.
+    - The rest of the engine reads the state. A pure helper,
+      `last_resort(before, after, rules)`, says what **just** happened this
+      turn: `"shrink_goal"`, `"end_scene"` or `None`, by comparing the
+      count before and after, so the goal is not shrunk again every turn.
+    - **Why A over B** (B: `take_turn` returns the state plus a signal):
+      reliability on replay. Everything is in the saved states, so after a
+      restart, re-reading the last two states gives the same answer; B's
+      signal would live only in the log. Also no change to `take_turn` or
+      the ~60 tests that call it.
+    - **Risk accepted:** the turn loop must remember to call `last_resort`
+      after `take_turn`; if it forgets, the goal never shrinks and the scene
+      never ends early (the time limit is still the backstop). B would make
+      forgetting impossible. Mitigation: the turn loop's own test, when it
+      is built, must cover a scene that reaches the last resort.
+    - **Safety checks added during implementation (owner-approved,
+      2026-12-17):** the state check (`failures_at_max` above 0 only at
+      step-down 2), the config check (`failures_to_shrink_goal` below
+      `failures_to_end_scene`), and the cap (the count never passes
+      `failures_to_end_scene`). "A success resets the count" implements
+      item 4's "in a row". The numbers come from item 7.
+
 Open (outline next): the transitions; the "لم أفهم" four times in a row gap
 (hint gaming).
 Also open: the ladder keeps **one** term at a time (spec: "rung 3 on word X

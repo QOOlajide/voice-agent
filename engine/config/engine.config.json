@@ -83,6 +83,8 @@
     ],
     "successes_to_ease": 2,
     "rescues_to_tighten": 3,
-    "rescue_window": 5
+    "rescue_window": 5,
+    "failures_to_shrink_goal": 1,
+    "failures_to_end_scene": 2
   }
 }
