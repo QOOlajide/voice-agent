@@ -31,9 +31,9 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-09 | `b79cbec` | 176 | rule 6: a failed concept check goes back once: 6 runs net |
 | 2026-12-11 | `48698fd` | 183 | the restart (`restarted`, `_climb`): 7 runs; 1 row changed |
 | 2026-12-11 | `86376e0` | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
-| 2026-12-14 | `5721598` | 199 | counters 1b: successes, step-down ±1, rule 9: 13 new runs, 8 rows changed, 1 test removed |
-| 2026-12-15 | `58a915e` | 212 | counters slice 2: 3 rescues in 5 turns (`take_turn`): 13 new runs |
-| 2026-12-17 | `5dc4316` | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
+| 2026-12-14 | `6418ad1` | 199 | counters 1b: successes, step-down ±1, rule 9: 13 new runs, 8 rows changed, 1 test removed |
+| 2026-12-15 | `ffa46e8` | 212 | counters slice 2: 3 rescues in 5 turns (`take_turn`): 13 new runs |
+| 2026-12-17 | `a8c639d` | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
 
 ## Tests that were wrong, or caught something
 
@@ -321,6 +321,17 @@ Each entry: what happened → how it was found → what changed → the lesson.
   `last_resort` that always returns `None`, the three `None` rows passed;
   with no counting yet, the `(2, 2)` cap row passed. Break-it checks 1 and
   2 then made exactly those rows fail.
+
+- **Commits authored under the wrong name.** After container restarts,
+  git's identity silently reset to the assistant's, and 75 commits were
+  recorded with the wrong author. Found by the owner on GitHub. The 8
+  commits not yet inside a merged pull request were rewritten
+  (`git filter-branch`, owner as author and committer, co-author lines
+  removed; content byte-identical, checked with `git diff`) and force-pushed;
+  the 3 hashes in the table above were updated. The 67 older commits inside
+  merged PRs #4–#9 were left as they are, to avoid rewriting `main` back to
+  October. Lesson: check `git config user.email` before every commit, not
+  once per session.
 
 ### Product decisions that changed the code
 - **Silence is not confusion.** `is_hesitation` was renamed `said_nothing`
