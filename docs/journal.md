@@ -33,7 +33,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-11 | `86376e0` | 186 | rules moved into `ladder.py`, `successes_to_ease` in the config: 3 runs |
 | 2026-12-14 | `5721598` | 199 | counters 1b: successes, step-down ±1, rule 9: 13 new runs, 8 rows changed, 1 test removed |
 | 2026-12-15 | `58a915e` | 212 | counters slice 2: 3 rescues in 5 turns (`take_turn`): 13 new runs |
-| 2026-12-17 | (this commit) | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
+| 2026-12-17 | `5dc4316` | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
 
 ## Tests that were wrong, or caught something
 
