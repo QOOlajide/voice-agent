@@ -35,6 +35,8 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-15 | `ffa46e8` | 212 | counters slice 2: 3 rescues in 5 turns (`take_turn`): 13 new runs |
 | 2026-12-17 | `a8c639d` | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
 
+| 2026-12-18 | Speechmatics spike branch | 225 engine (previous); 2 spike | isolated microphone streaming and unavailable microphone; spike tests executed directly, not collected by pytest |
+
 ## Tests that were wrong, or caught something
 
 Each entry: what happened → how it was found → what changed → the lesson.
@@ -342,3 +344,6 @@ Each entry: what happened → how it was found → what changed → the lesson.
   word. An AI suggestion (stop at a list of known fillers) was tested on
   harder inputs and failed on 4 of 7; chosen instead: capture everything,
   then resolve against the seed's target words. Decision 14, items 8–9.
+
+### Speechmatics voice spike (2026-12-18)
+- **Test dependencies at the individual boundary.** The original draft passed the entire SDK to `transcribe`; the owner questioned that dependency. The refactor injects just the microphone and client, with callbacks registered before opening the connection. The two approved spike tests verify ordered audio chunks, cancellation cleanup, and no connection on failed microphone startup. Both passed via direct Python execution; pytest and the Speechmatics SDK were unavailable in the test environment. Lesson: fake dependencies prove our control flow, not real transcription or hardware compatibility. The existing engine suite is unchanged and was not rerun.
