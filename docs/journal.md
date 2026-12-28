@@ -39,6 +39,8 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-24 | uncommitted | 231 | VAD turn join: 4 new spike tests; pytest now collects `tests/test_speechmatics_mic.py` (`pythonpath = ["spikes"]`) |
 | 2026-12-25 | uncommitted | 228 | join removed: 4 join tests dropped, 1 raw-`EndOfTurn` test added; 225 engine + 3 spike |
 | 2026-12-25 | uncommitted | 228 | cluttered raw prints replaced by partial / final / turn-end lines; same 3 spike tests |
+| 2026-12-28 | uncommitted | 235 | turn join restored: 7 new spike tests (join, empty, partials ignored, next turn, missing fields); diarization off; 225 engine + 10 spike |
+| 2026-12-28 | uncommitted | 230 | join tests cut to 3: two finals join, partials stay out, next turn starts empty; 225 engine + 5 spike |
 
 ## Tests that were wrong, or caught something
 
@@ -357,3 +359,7 @@ Each entry: what happened → how it was found → what changed → the lesson.
 ### Speechmatics raw turn messages (2026-12-25)
 - **Join removed so the live messages can be inspected.** The owner asked whether Speechmatics or the SDK already joins a turn. `join_turn` and the four join tests were removed. `EndOfTurn` now prints the raw message and `client.transcript` (the SDK's join of the whole session). One new test checks that raw print. Lesson: do not add a join until a live `EndOfTurn` is shown to lack the turn text.
 - **Live run: `EndOfTurn` has no transcript.** Owner's 2026-12-25 mic run: every `EndOfTurn` was only `{'message': 'EndOfTurn', 'metadata': {'end_time': ...}}`. Each turn in that run arrived as one `AddSegment`. `client.transcript` grew across the whole session. The raw dumps were then removed as clutter. Lesson: the service does not send a joined turn on `EndOfTurn`; a later join is still a client job if a turn ever yields several finals.
+
+### Speechmatics turn join, diarization off (2026-12-28)
+- **Join one turn, treat every final as the learner.** The spike now keeps finals in a buffer, ignores partials, and prints `turn: ...` on `EndOfTurn`. Diarization is `none`: the spike hears only the mic, and S1/S2 had split one voice. Seven new tests. Lesson: a speaker label is not a turn boundary; `EndOfTurn` is.
+- **Join tests cut to the three facts that matter.** The owner dropped the join-helper, print-format, padding, and missing-field tests. Remaining: two finals join into `turn:`, partials never enter `turn:`, the next turn does not keep the previous text. Lesson: a test should prove a behavior the join can get wrong, not restate `" ".join`.
