@@ -3,10 +3,10 @@
 Goal: know exactly what text and timing the engine will receive for one
 learner turn. Then stop the spike and move to the seed (decision 15, step 3).
 
-- [ ] 1. Join one turn into one text
-- [ ] 2. Decide diarization (speaker labels)
+- [x] 1. Join one turn into one text
+- [x] 2. Decide diarization (speaker labels): off for the spike; only the mic is live
 - [ ] 3. Test `min_turn_silence` on hesitant speech
-- [ ] 4. Record and commit
+- [x] 4. Record and commit: decision 20 and `docs/talking-points/speechmatics-turn-join.md`
 
 Each step: what it needs, the owner's decisions, how it can break, sources.
 "Rec." is a recommendation; the owner decides.

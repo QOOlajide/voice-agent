@@ -8,22 +8,38 @@ CHUNK_SIZE = 1_024
 RT_URL = "wss://global.rt.speechmatics.com/v2/agent"
 
 
+def join_turn(parts: list[str]) -> str:
+    """Join one turn's final segment texts with a space."""
+    return " ".join(parts)
+
+
 def register_handlers(client: Any, events: Any) -> None:
-    """Log the raw transcription events without interpreting learner turns."""
+    """Collect finals for the current turn; print partials, finals, and the join."""
+    # Finished pieces of the CURRENT turn only. Partials never go in here.
+    buffer: list[str] = []
 
     @client.on(events.ADD_PARTIAL_SEGMENT)
     def on_partial(message):
-        print("partial:", message["segment"]["transcript"])
+        # Live guess. Show it. Do not save it: each partial replaces the last.
+        transcript = message.get("segment", {}).get("transcript", "")
+        print("partial:", transcript)
 
     @client.on(events.ADD_SEGMENT)
     def on_segment(message):
-        segment = message["segment"]
-        speaker = segment.get("speaker", "unknown")
-        print(f"final ({speaker}): {segment['transcript']}")
+        # Locked text. Show it, then keep it for the turn line.
+        transcript = message.get("segment", {}).get("transcript", "")
+        text = transcript.strip()
+        print(f"final: {text}")
+        if text:
+            buffer.append(text)
 
     @client.on(events.END_OF_TURN)
     def on_turn_end(message):
-        print(f"turn ended: {message['metadata']['end_time']}s")
+        # Speaker finished. Join the saved finals, then start the next turn empty.
+        print(f"turn: {join_turn(buffer)}")
+        end_time = message.get("metadata", {}).get("end_time", "?")
+        print(f"turn ended: {end_time}s")
+        buffer.clear()
 
 
 async def transcribe(mic: Any, client: Any) -> None:
@@ -57,7 +73,8 @@ async def main() -> None:
         model=Model.LINDEN_1,
         language="ar_en",
         enable_partials=True,
-        diarization="speaker",
+        # Spike hears only the mic, so every final is treated as the learner.
+        diarization="none",
     )
     turn_config = TurnConfig(turn_detection_mode=TurnDetectionMode.VAD)
     client = AgentSttAsyncClient(

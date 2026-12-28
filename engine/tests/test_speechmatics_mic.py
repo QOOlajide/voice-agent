@@ -69,19 +69,49 @@ class FakeClient:
         return decorator
 
 
-def test_handlers_print_partial_final_and_turn_end_only(
-    capsys: pytest.CaptureFixture[str],
-):
+def _ready_client() -> FakeClient:
     client = FakeClient()
     register_handlers(client, FakeEvents)
+    return client
 
-    client.handlers["AddPartialSegment"]({"segment": {"transcript": "How are"}})
-    client.handlers["AddSegment"](
-        {"segment": {"transcript": "How are you?", "speaker": "S1"}}
-    )
-    client.handlers["EndOfTurn"]({"metadata": {"end_time": 5.26}})
+
+def test_two_finals_in_one_turn_are_joined(
+    capsys: pytest.CaptureFixture[str],
+):
+    client = _ready_client()
+
+    client.handlers["AddSegment"]({"segment": {"transcript": "But. Okay."}})
+    client.handlers["AddSegment"]({"segment": {"transcript": "What do you do?"}})
+    client.handlers["EndOfTurn"]({"metadata": {"end_time": 38.66}})
 
     printed = capsys.readouterr().out
-    assert printed == (
-        "partial: How are\nfinal (S1): How are you?\nturn ended: 5.26s\n"
-    )
+    assert "turn: But. Okay. What do you do?\n" in printed
+
+
+def test_partials_are_not_joined_into_the_turn(
+    capsys: pytest.CaptureFixture[str],
+):
+    client = _ready_client()
+
+    client.handlers["AddPartialSegment"]({"segment": {"transcript": "How are"}})
+    client.handlers["EndOfTurn"]({"metadata": {"end_time": 1.0}})
+
+    printed = capsys.readouterr().out
+    assert "turn: \n" in printed
+    assert "turn: How are" not in printed
+
+
+def test_next_turn_does_not_include_the_previous_turn(
+    capsys: pytest.CaptureFixture[str],
+):
+    client = _ready_client()
+
+    client.handlers["AddSegment"]({"segment": {"transcript": "First."}})
+    client.handlers["EndOfTurn"]({"metadata": {"end_time": 1.0}})
+    client.handlers["AddSegment"]({"segment": {"transcript": "Second."}})
+    client.handlers["EndOfTurn"]({"metadata": {"end_time": 2.0}})
+
+    printed = capsys.readouterr().out
+    assert "turn: First.\n" in printed
+    assert "turn: Second.\n" in printed
+    assert "turn: First. Second." not in printed
