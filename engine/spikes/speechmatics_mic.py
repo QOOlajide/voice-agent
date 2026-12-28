@@ -1,12 +1,14 @@
 """Local Arabic/English transcription spike; no engine integration yet."""
 
 import asyncio
+from typing import Any
 
 SAMPLE_RATE = 16_000
 CHUNK_SIZE = 1_024
+RT_URL = "wss://global.rt.speechmatics.com/v2/agent"
 
 
-def register_handlers(client, events) -> None:
+def register_handlers(client: Any, events: Any) -> None:
     """Log the raw transcription events without interpreting learner turns."""
 
     @client.on(events.ADD_PARTIAL_SEGMENT)
@@ -24,7 +26,7 @@ def register_handlers(client, events) -> None:
         print(f"turn ended: {message['metadata']['end_time']}s")
 
 
-async def transcribe(mic, client) -> None:
+async def transcribe(mic: Any, client: Any) -> None:
     """Stream microphone audio to an already configured client."""
     if not mic.start():
         print("Could not start microphone. Check PyAudio and device access.")
@@ -47,6 +49,8 @@ async def main() -> None:
         Model,
         ServerMessageType,
         TranscriptionConfig,
+        TurnConfig,
+        TurnDetectionMode,
     )
 
     config = TranscriptionConfig(
@@ -55,7 +59,12 @@ async def main() -> None:
         enable_partials=True,
         diarization="speaker",
     )
-    client = AgentSttAsyncClient(transcription_config=config)
+    turn_config = TurnConfig(turn_detection_mode=TurnDetectionMode.VAD)
+    client = AgentSttAsyncClient(
+        url=RT_URL,
+        transcription_config=config,
+        turn_config=turn_config,
+    )
     register_handlers(client, ServerMessageType)
 
     mic = Microphone(sample_rate=SAMPLE_RATE, chunk_size=CHUNK_SIZE)

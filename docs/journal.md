@@ -36,6 +36,9 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-17 | `a8c639d` | 225 | counters slice 3: the last resort, `last_resort`: 13 new runs, 1 row moved |
 
 | 2026-12-18 | Speechmatics spike branch | 225 engine (previous); 2 spike | isolated microphone streaming and unavailable microphone; spike tests executed directly, not collected by pytest |
+| 2026-12-24 | uncommitted | 231 | VAD turn join: 4 new spike tests; pytest now collects `tests/test_speechmatics_mic.py` (`pythonpath = ["spikes"]`) |
+| 2026-12-25 | uncommitted | 228 | join removed: 4 join tests dropped, 1 raw-`EndOfTurn` test added; 225 engine + 3 spike |
+| 2026-12-25 | uncommitted | 228 | cluttered raw prints replaced by partial / final / turn-end lines; same 3 spike tests |
 
 ## Tests that were wrong, or caught something
 
@@ -347,3 +350,10 @@ Each entry: what happened → how it was found → what changed → the lesson.
 
 ### Speechmatics voice spike (2026-12-18)
 - **Test dependencies at the individual boundary.** The original draft passed the entire SDK to `transcribe`; the owner questioned that dependency. The refactor injects just the microphone and client, with callbacks registered before opening the connection. The two approved spike tests verify ordered audio chunks, cancellation cleanup, and no connection on failed microphone startup. Both passed via direct Python execution; pytest and the Speechmatics SDK were unavailable in the test environment. Lesson: fake dependencies prove our control flow, not real transcription or hardware compatibility. The existing engine suite is unchanged and was not rerun.
+
+### Speechmatics VAD turn join (2026-12-24)
+- **One turn is several final segments.** Segmentation docs: join a speaker's `AddSegment` texts between `StartOfTurn` and `EndOfTurn`. The spike now keeps those finals, ignores partials, and prints `turn: ...` on `EndOfTurn`. VAD is set explicitly; `min_turn_silence` stays unset (experimental). Four new tests: join with a space, empty join, partials not included, next turn starts empty. `pytest` collected 231 runs. Lesson: a printed `final:` line is not yet a learner utterance; the turn is the joined finals.
+
+### Speechmatics raw turn messages (2026-12-25)
+- **Join removed so the live messages can be inspected.** The owner asked whether Speechmatics or the SDK already joins a turn. `join_turn` and the four join tests were removed. `EndOfTurn` now prints the raw message and `client.transcript` (the SDK's join of the whole session). One new test checks that raw print. Lesson: do not add a join until a live `EndOfTurn` is shown to lack the turn text.
+- **Live run: `EndOfTurn` has no transcript.** Owner's 2026-12-25 mic run: every `EndOfTurn` was only `{'message': 'EndOfTurn', 'metadata': {'end_time': ...}}`. Each turn in that run arrived as one `AddSegment`. `client.transcript` grew across the whole session. The raw dumps were then removed as clutter. Lesson: the service does not send a joined turn on `EndOfTurn`; a later join is still a client job if a turn ever yields several finals.
