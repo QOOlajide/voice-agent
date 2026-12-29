@@ -41,6 +41,7 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-25 | uncommitted | 228 | cluttered raw prints replaced by partial / final / turn-end lines; same 3 spike tests |
 | 2026-12-28 | uncommitted | 235 | turn join restored: 7 new spike tests (join, empty, partials ignored, next turn, missing fields); diarization off; 225 engine + 10 spike |
 | 2026-12-28 | uncommitted | 230 | join tests cut to 3: two finals join, partials stay out, next turn starts empty; 225 engine + 5 spike |
+| 2026-12-29 | uncommitted | 230 | `test_config.py` now imports `LadderRules` from `talk_engine.ladder`; no runs added or removed |
 
 ## Tests that were wrong, or caught something
 
@@ -363,3 +364,6 @@ Each entry: what happened → how it was found → what changed → the lesson.
 ### Speechmatics turn join, diarization off (2026-12-28)
 - **Join one turn, treat every final as the learner.** The spike now keeps finals in a buffer, ignores partials, and prints `turn: ...` on `EndOfTurn`. Diarization is `none`: the spike hears only the mic, and S1/S2 had split one voice. Seven new tests. Lesson: a speaker label is not a turn boundary; `EndOfTurn` is.
 - **Join tests cut to the three facts that matter.** The owner dropped the join-helper, print-format, padding, and missing-field tests. Remaining: two finals join into `turn:`, partials never enter `turn:`, the next turn does not keep the previous text. Lesson: a test should prove a behavior the join can get wrong, not restate `" ".join`.
+
+### CI blocker: LadderRules import (2026-12-29)
+- **pytest passed while pyright failed.** `LadderRules` moved to `ladder.py`. `test_config.py` still imported it from `talk_engine.config`. Python allowed that at runtime, so 230 tests passed. Pyright reported `reportPrivateImportUsage`. Found by running `uv run pyright` before writing CI. The test now imports `LadderRules` from `talk_engine.ladder`. No test cases changed; 230 still collected. `uv run pyright` now reports `0 errors`. Lesson: a passing pytest run does not mean the type checker agrees; CI must run both.

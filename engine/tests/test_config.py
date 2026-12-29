@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from talk_engine.config import EngineConfig, LadderRules, StuckPhrase, load_config
-from talk_engine.ladder import LadderStep
+from talk_engine.config import EngineConfig, StuckPhrase, load_config
+from talk_engine.ladder import LadderRules, LadderStep
 
 CONFIG_PATH = Path(__file__).parent.parent / "config" / "engine.config.json"
 
