@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "id": "bookshop",
+  "place": "bookshop",
+  "word_pool": [
+    { "ar": "كِتَاب", "en": "book" },
+    { "ar": "طَبْعَة", "en": "edition" },
+    { "ar": "ثَمَن", "en": "price" },
+    { "ar": "بَائِع", "en": "seller" }
+  ]
+}

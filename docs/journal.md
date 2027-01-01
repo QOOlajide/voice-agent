@@ -42,6 +42,11 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-28 | uncommitted | 235 | turn join restored: 7 new spike tests (join, empty, partials ignored, next turn, missing fields); diarization off; 225 engine + 10 spike |
 | 2026-12-28 | uncommitted | 230 | join tests cut to 3: two finals join, partials stay out, next turn starts empty; 225 engine + 5 spike |
 | 2026-12-29 | uncommitted | 230 | `test_config.py` now imports `LadderRules` from `talk_engine.ladder`; no runs added or removed |
+| 2026-12-30 | uncommitted | 244 | bookshop seed + loader: 14 new runs |
+| 2026-12-30 | uncommitted | 243 | scene length moved to the config: 1 seed test removed |
+| 2026-12-31 | uncommitted | 237 | seed is a word pool, not a fixed goal: 6 old seed tests removed |
+| 2026-12-31 | uncommitted | 241 | G6 seed tests: 6 new cases, 2 load errors made specific |
+| 2026-12-31 | uncommitted | 247 | seed version, pool cap, Arabic check, pick_new_words: 6 new runs |
 
 ## Tests that were wrong, or caught something
 
@@ -367,3 +372,10 @@ Each entry: what happened → how it was found → what changed → the lesson.
 
 ### CI blocker: LadderRules import (2026-12-29)
 - **pytest passed while pyright failed.** `LadderRules` moved to `ladder.py`. `test_config.py` still imported it from `talk_engine.config`. Python allowed that at runtime, so 230 tests passed. Pyright reported `reportPrivateImportUsage`. Found by running `uv run pyright` before writing CI. The test now imports `LadderRules` from `talk_engine.ladder`. No test cases changed; 230 still collected. `uv run pyright` now reports `0 errors`. Lesson: a passing pytest run does not mean the type checker agrees; CI must run both.
+
+### Bookshop seed (2026-12-30)
+- **First scene card, checked on load.** Added `engine/seeds/bookshop.seed.json`, `seed.py`, and 14 test runs (244 total). A broken card is refused the same way as a broken config. Lesson: a seed is data the engine can trust only after the checker accepts it.
+- **Code review found gaps the tests missed.** `"required": "yes"` and blank ids were accepted, and the shared 10-minute length was repeated on each card. Found during the line-by-line review. Fixed with per-field `strict=True`, one shared `NonBlank` type, and `scene_minutes` in the config. The seed's minutes test was removed; tests for the fixes wait for G6. Lesson: passing tests only cover the cases someone thought to write.
+- **The seed no longer pretends the goal is known up front.** The product spec forms the goal after the talk starts, and new words depend on the learner. The card now holds a word pool. Tests for a 2–3 word limit, required steps, and goal leaks were removed with those fields. New G6 cases wait for the owner. Lesson: a check belongs at the moment the fact exists.
+- **G6 tests now name the broken promise.** Added cases for missing fields, a short pool, a word with no English, Arabic duplicates after cleaning, and duplicate English forms. The missing-file and incomplete-card tests now require the real reason, not only "invalid seed". Lesson: a test should say what went wrong, not only that something failed.
+- **Audit gaps closed before commit.** Added seed `version`, a pool cap of 12, a non-Arabic word test, a blank English test, and `pick_new_words`. Known words are skipped after cleaning; at most 3 new words are returned in pool order. Lesson: a word pool is unused until something picks from it.

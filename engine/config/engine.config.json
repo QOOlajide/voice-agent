@@ -1,5 +1,6 @@
 {
   "version": "0.1.0",
+  "scene_minutes": 10,
   "stuck_phrases": [
     {
       "id": "understood_but_not",

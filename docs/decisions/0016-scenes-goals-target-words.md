@@ -1,7 +1,8 @@
 # 16. Scenes are scenarios; goals and target words are separate and can vary per user
 
 Date: 2026-11-12
-Status: Accepted
+Status: Accepted. Seed file contents superseded in part by decision 22:
+the seed stores a word pool, not a formed goal.
 
 ## Context
 
