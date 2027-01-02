@@ -67,6 +67,13 @@ words around what the learner already knows.
 - Passing tests only cover cases someone wrote down. Review found blank ids
   and `"required": "yes"` before those fields left the seed.
 
+## Follow-up fixes (2027-01-01)
+
+Only a missing file says "not found"; other read failures give the real
+reason. `version` must look like `0.1.0`. Picker tests build their own pool
+and include a known word with vowel marks. The same checks passed with
+`253 passed in 0.11s`.
+
 ## Still open
 
 - Form the goal, then fit the picked words to that goal.

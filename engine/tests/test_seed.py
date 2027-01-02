@@ -72,6 +72,24 @@ def test_missing_file_says_it_was_not_found(tmp_path: Path) -> None:
         load_seed(missing)
 
 
+def test_unreadable_path_gives_the_real_reason(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="cannot read seed file .*Is a directory"):
+        load_seed(tmp_path)
+
+
+def test_file_that_is_not_utf8_names_the_file(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_bytes(b"\xff")
+    with pytest.raises(ValueError, match="cannot read seed file .*bad.json"):
+        load_seed(bad)
+
+
+@pytest.mark.parametrize("version", ["banana", "1.0", "0.1.0-beta"])
+def test_malformed_version_is_refused(version: str) -> None:
+    with pytest.raises(ValidationError, match="must look like 0.1.0"):
+        Seed.model_validate(_seed(version=version))
+
+
 def test_pool_with_fewer_than_three_words_is_refused() -> None:
     with pytest.raises(ValidationError, match="word_pool"):
         Seed.model_validate(
@@ -82,7 +100,7 @@ def test_pool_with_fewer_than_three_words_is_refused() -> None:
 def test_pool_with_more_than_twelve_words_is_refused() -> None:
     words = [_word(f"كلمة{i}", f"word{i}") for i in range(13)]
     # كلمة1 etc. may not be real words; the Arabic-letter check only needs letters
-    with pytest.raises(ValidationError, match="word_pool"):
+    with pytest.raises(ValidationError, match="at most 12 items"):
         Seed.model_validate(_seed(word_pool=words))
 
 
@@ -152,11 +170,18 @@ def test_duplicate_english_forms_are_refused() -> None:
 
 
 def _pool() -> tuple[PoolWord, ...]:
-    return load_seed(SEED_PATH).word_pool
+    """A fixed pool, so editing the shipped card cannot break picker tests."""
+    return (
+        PoolWord(ar="كِتَاب", en="book"),
+        PoolWord(ar="طَبْعَة", en="edition"),
+        PoolWord(ar="ثَمَن", en="price"),
+        PoolWord(ar="بَائِع", en="seller"),
+    )
 
 
-def test_known_words_are_not_picked_as_new() -> None:
-    picked = pick_new_words(_pool(), ["كتاب"])
+@pytest.mark.parametrize("known", ["كتاب", "كِتَاب"], ids=["cleaned", "with_vowels"])
+def test_known_words_are_not_picked_as_new(known: str) -> None:
+    picked = pick_new_words(_pool(), [known])
     assert [word.ar for word in picked] == ["طَبْعَة", "ثَمَن", "بَائِع"]
 
 

@@ -29,9 +29,10 @@ seed file itself stores.
 5. Scene length lives in `engine.config.json` as `scene_minutes` (10,
    experimental), because every scene shares it.
 6. A broken seed is refused on load. A missing file says it was not found.
+   Any other read failure says the file cannot be read and gives the reason.
    A bad card names the file and the reason.
 7. The seed has a `version`, like the config, so a later session can record
-   which card it used.
+   which card it used. It must be three numbers, such as `0.1.0`.
 8. The pool has at least 3 words and at most 12.
 9. `pick_new_words(pool, known_words)` returns up to 3 pool words this
    learner does not know, in pool order. Known words are compared after

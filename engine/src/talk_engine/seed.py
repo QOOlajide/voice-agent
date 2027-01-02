@@ -7,6 +7,7 @@ learner's new words from the pool. Like the config, a broken seed is
 refused on load with a clear error.
 """
 
+import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated
@@ -15,9 +16,10 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 
 from talk_engine.normalize import normalize
 
-# Enough words that 2–3 can still be picked after known words are removed.
+# Enough for a full pick of 3 when the learner knows none of the pool.
+# A learner who knows some of these words can get fewer.
 _MIN_POOL_WORDS = 3
-# A safety cap: a scene menu, not a dictionary.
+# A safety cap chosen by judgment, not research: a scene menu, not a dictionary.
 _MAX_POOL_WORDS = 12
 # product spec §6: 2–3 new words.
 _MAX_NEW_WORDS = 3
@@ -66,6 +68,13 @@ class Seed(BaseModel):
         min_length=_MIN_POOL_WORDS, max_length=_MAX_POOL_WORDS
     )
 
+    @field_validator("version")
+    @classmethod
+    def _version_is_three_numbers(cls, value: str) -> str:
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value):
+            raise ValueError(f"version {value!r} must look like 0.1.0")
+        return value
+
     @field_validator("word_pool")
     @classmethod
     def _pool_words_are_distinct(
@@ -109,8 +118,10 @@ def load_seed(path: Path) -> Seed:
     """Read and validate the seed at `path`. Raises ValueError naming the file."""
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as err:
+    except FileNotFoundError as err:
         raise ValueError(f"seed file not found: {path}") from err
+    except (OSError, UnicodeDecodeError) as err:
+        raise ValueError(f"cannot read seed file {path}: {err}") from err
     try:
         return Seed.model_validate_json(text)
     except ValueError as err:

@@ -47,6 +47,8 @@ with `pytest --collect-only` at every commit that changed the tests:
 | 2026-12-31 | uncommitted | 237 | seed is a word pool, not a fixed goal: 6 old seed tests removed |
 | 2026-12-31 | uncommitted | 241 | G6 seed tests: 6 new cases, 2 load errors made specific |
 | 2026-12-31 | uncommitted | 247 | seed version, pool cap, Arabic check, pick_new_words: 6 new runs |
+| 2027-01-01 | uncommitted | 252 | unreadable seed files and malformed versions: 5 new runs |
+| 2027-01-01 | uncommitted | 253 | picker tests own their pool; known word with vowels: 1 new run |
 
 ## Tests that were wrong, or caught something
 
@@ -379,3 +381,5 @@ Each entry: what happened → how it was found → what changed → the lesson.
 - **The seed no longer pretends the goal is known up front.** The product spec forms the goal after the talk starts, and new words depend on the learner. The card now holds a word pool. Tests for a 2–3 word limit, required steps, and goal leaks were removed with those fields. New G6 cases wait for the owner. Lesson: a check belongs at the moment the fact exists.
 - **G6 tests now name the broken promise.** Added cases for missing fields, a short pool, a word with no English, Arabic duplicates after cleaning, and duplicate English forms. The missing-file and incomplete-card tests now require the real reason, not only "invalid seed". Lesson: a test should say what went wrong, not only that something failed.
 - **Audit gaps closed before commit.** Added seed `version`, a pool cap of 12, a non-Arabic word test, a blank English test, and `pick_new_words`. Known words are skipped after cleaning; at most 3 new words are returned in pool order. Lesson: a word pool is unused until something picks from it.
+- **Every read failure said "not found" (2027-01-01).** Loading an existing folder reported `seed file not found`, and `version: "banana"` was accepted. Found during code review. Only a missing file now says "not found"; other read failures, including non-UTF-8 bytes, give the real reason. The version must look like `0.1.0`, and the pool-cap test checks for the size reason. Lesson: catch the narrowest error that matches the message you print.
+- **Picker tests missed uncleaned known words (2027-01-01).** Every known word in the tests was already cleaned, so a picker that skipped cleaning them still passed. Found during the test walkthrough by swapping in that broken picker. The tests now include a known word with vowel marks and build their own pool, so editing the shipped card cannot break them. Lesson: give a cleaning step input that actually needs cleaning.
