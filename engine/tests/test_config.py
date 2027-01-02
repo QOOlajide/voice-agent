@@ -101,6 +101,7 @@ def test_duplicate_ids_are_refused() -> None:
         EngineConfig.model_validate(
             {
                 "version": "1",
+                "scene_minutes": 10,
                 "stuck_phrases": [_phrase(), _phrase()],
                 "ladder": {
                     "rung_order": SPEC_ORDER,

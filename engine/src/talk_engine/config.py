@@ -93,6 +93,8 @@ class EngineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     version: str = Field(min_length=1)
+    # product spec §9: 10 minutes, experimental, so other lengths are allowed
+    scene_minutes: int = Field(ge=1, strict=True)
     stuck_phrases: tuple[StuckPhrase, ...] = Field(min_length=1)
     ladder: LadderRules
 
